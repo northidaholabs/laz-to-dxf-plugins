@@ -1,0 +1,278 @@
+"""WebODM plugin entry point for North Idaho Labs Corridor 3D DXF extraction."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+from app.models import Task
+from app.plugins import Menu, MountPoint, PluginBase
+from django.contrib.auth.decorators import login_required
+from django.http import FileResponse, Http404, HttpRequest, HttpResponse, JsonResponse
+from django.shortcuts import render
+from django.views.decorators.http import require_GET, require_POST
+
+from .corridor_client import CorridorClient, CorridorError
+from .runner import (
+    HOSTED_URL,
+    LOCAL_URL,
+    RunnerConfig,
+    read_status,
+    resolve_artifact_path,
+    start_task_extraction_async,
+)
+
+MIME_BY_ARTIFACT = {
+    "zip": "application/zip",
+    "dxf": "application/dxf",
+    "qa_html": "text/html; charset=utf-8",
+    "qa_json": "application/json",
+    "summary": "text/plain; charset=utf-8",
+}
+
+
+class Plugin(PluginBase):
+    def main_menu(self) -> list[Menu]:
+        return [Menu("Corridor 3D DXF", self.public_url(""), "fa fa-road fa-fw")]
+
+    def _load_cfg(self, user: Any) -> RunnerConfig:
+        ds = self.get_user_data_store(user)
+        return RunnerConfig(
+            mode=str(ds.get_string("mode", default="hosted")),
+            hosted_url=str(ds.get_string("hosted_url", default=HOSTED_URL)),
+            local_url=str(ds.get_string("local_url", default=LOCAL_URL)),
+            token=str(ds.get_string("token", default="")),
+            local_token=str(ds.get_string("local_token", default="")),
+        )
+
+    def _save_cfg(self, user: Any, data: dict[str, Any]) -> RunnerConfig:
+        ds = self.get_user_data_store(user)
+        cur = self._load_cfg(user)
+        mode = str(data.get("mode", cur.mode)).strip()
+        if mode not in ("hosted", "local"):
+            raise ValueError("mode must be 'hosted' or 'local'")
+        hosted_url = str(data.get("hosted_url", cur.hosted_url)).strip() or HOSTED_URL
+        local_url = str(data.get("local_url", cur.local_url)).strip() or LOCAL_URL
+        token = str(data["token"]).strip() if "token" in data and data["token"] is not None else cur.token
+        local_token = (
+            str(data["local_token"]).strip() if "local_token" in data and data["local_token"] is not None else cur.local_token
+        )
+        ds.set_string("mode", mode)
+        ds.set_string("hosted_url", hosted_url)
+        ds.set_string("local_url", local_url)
+        ds.set_string("token", token)
+        ds.set_string("local_token", local_token)
+        return RunnerConfig(
+            mode=mode,
+            hosted_url=hosted_url,
+            local_url=local_url,
+            token=token,
+            local_token=local_token,
+        )
+
+    def _authorized_task(self, request: HttpRequest, task_id: str) -> Task:
+        try:
+            task = Task.objects.select_related("project").get(pk=task_id)
+        except Task.DoesNotExist as exc:
+            raise Http404("task not found") from exc
+        if not request.user.has_perm("view_project", task.project):
+            raise Http404("task not found")
+        return task
+
+    def _task_laz_and_out_dir(self, task: Task) -> tuple[Path | None, Path | None]:
+        try:
+            laz_str = task.get_asset_download_path("georeferenced_model.laz")
+        except Exception:  # noqa: BLE001
+            return None, None
+        if not laz_str:
+            return None, None
+        laz_path = Path(laz_str)
+        if not laz_path.is_file():
+            return None, None
+        return laz_path, laz_path.parent / "corridor_dxf"
+
+    def app_mount_points(self) -> list[MountPoint]:
+        @login_required
+        def home_view(request: HttpRequest) -> HttpResponse:
+            return render(
+                request,
+                self.template_path("app.html"),
+                {
+                    "title": "Corridor 3D DXF Road Planimetrics",
+                    "api_base": f"/api/plugins/{self.get_name()}",
+                },
+            )
+
+        return [MountPoint(r"$", home_view)]
+
+    def api_mount_points(self) -> list[MountPoint]:
+        plugin = self
+
+        @login_required
+        def settings_view(request: HttpRequest) -> JsonResponse:
+            if request.method == "GET":
+                cfg = plugin._load_cfg(request.user)
+                return JsonResponse(
+                    {
+                        "mode": cfg.mode,
+                        "hosted_url": cfg.hosted_url,
+                        "local_url": cfg.local_url,
+                        "has_token": bool(cfg.token),
+                        "has_local_token": bool(cfg.local_token),
+                    }
+                )
+            if request.method == "POST":
+                try:
+                    payload = json.loads(request.body.decode("utf-8") or "{}")
+                    cfg = plugin._save_cfg(request.user, payload)
+                except (ValueError, UnicodeDecodeError) as exc:
+                    return JsonResponse({"error": str(exc)}, status=400)
+                return JsonResponse(
+                    {
+                        "ok": True,
+                        "mode": cfg.mode,
+                        "hosted_url": cfg.hosted_url,
+                        "local_url": cfg.local_url,
+                        "has_token": bool(cfg.token),
+                        "has_local_token": bool(cfg.local_token),
+                    }
+                )
+            return JsonResponse({"error": "method not allowed"}, status=405)
+
+        @login_required
+        @require_POST
+        def auth_code_view(request: HttpRequest) -> JsonResponse:
+            try:
+                payload = json.loads(request.body.decode("utf-8") or "{}")
+            except (ValueError, UnicodeDecodeError):
+                return JsonResponse({"error": "invalid JSON"}, status=400)
+            email = str(payload.get("email") or "").strip()
+            cfg = plugin._load_cfg(request.user)
+            client = CorridorClient(cfg.hosted_url, user_agent="nil-corridor-webodm/0.1")
+            try:
+                return JsonResponse(client.request_code(email))
+            except CorridorError as exc:
+                return JsonResponse({"error": str(exc)}, status=400)
+
+        @login_required
+        @require_POST
+        def auth_verify_view(request: HttpRequest) -> JsonResponse:
+            try:
+                payload = json.loads(request.body.decode("utf-8") or "{}")
+            except (ValueError, UnicodeDecodeError):
+                return JsonResponse({"error": "invalid JSON"}, status=400)
+            email = str(payload.get("email") or "").strip()
+            code = str(payload.get("code") or "").strip()
+            cfg = plugin._load_cfg(request.user)
+            client = CorridorClient(cfg.hosted_url, user_agent="nil-corridor-webodm/0.1")
+            try:
+                resp = client.verify_code(email, code)
+            except CorridorError as exc:
+                return JsonResponse({"error": str(exc)}, status=400)
+            if client.token:
+                plugin._save_cfg(request.user, {"mode": "hosted", "token": client.token})
+            return JsonResponse(
+                {
+                    "email": resp.get("email", email),
+                    "remaining_runs": resp.get("remaining_runs"),
+                    "max_runs": resp.get("max_runs"),
+                }
+            )
+
+        @login_required
+        @require_GET
+        def status_check_view(request: HttpRequest) -> JsonResponse:
+            cfg = plugin._load_cfg(request.user)
+            client = CorridorClient(cfg.active_url, token=cfg.active_token, user_agent="nil-corridor-webodm/0.1")
+            try:
+                health = client.health()
+                me = client.me() if (cfg.active_token or cfg.mode == "local") else None
+                return JsonResponse({"ok": True, "mode": cfg.mode, "health": health, "me": me})
+            except CorridorError as exc:
+                return JsonResponse({"ok": False, "error": str(exc)}, status=502)
+
+        @login_required
+        @require_GET
+        def tasks_list_view(request: HttpRequest) -> JsonResponse:
+            rows: list[dict[str, Any]] = []
+            qs = Task.objects.select_related("project").order_by("-created_at")[:50]
+            for task in qs:
+                if not request.user.has_perm("view_project", task.project):
+                    continue
+                laz_path, out_dir = plugin._task_laz_and_out_dir(task)
+                if laz_path is None or out_dir is None:
+                    continue
+                rows.append(
+                    {
+                        "task_id": str(task.id),
+                        "project_name": task.project.name,
+                        "task_name": task.name or str(task.id),
+                        "laz_bytes": laz_path.stat().st_size,
+                        "extraction": read_status(out_dir),
+                    }
+                )
+            return JsonResponse({"tasks": rows})
+
+        @login_required
+        @require_POST
+        def extract_view(request: HttpRequest, task_id: str) -> JsonResponse:
+            task = plugin._authorized_task(request, task_id)
+            laz_path, out_dir = plugin._task_laz_and_out_dir(task)
+            if laz_path is None or out_dir is None:
+                return JsonResponse({"error": "Task has no georeferenced_model.laz point cloud yet"}, status=400)
+            try:
+                payload = json.loads(request.body.decode("utf-8") or "{}")
+            except (ValueError, UnicodeDecodeError):
+                return JsonResponse({"error": "invalid JSON"}, status=400)
+            options = {
+                "include_curb": bool(payload.get("include_curb", False)),
+                "curb_pair": bool(payload.get("curb_pair", False)),
+                "split_marking_color": bool(payload.get("split_marking_color", False)),
+            }
+            cfg = plugin._load_cfg(request.user)
+            if cfg.mode == "hosted" and not cfg.active_token:
+                return JsonResponse({"error": "Sign in or save an API key first, or switch to Local Container mode."}, status=401)
+            try:
+                start_task_extraction_async(laz_path, out_dir, cfg, options=options)
+            except RuntimeError as exc:
+                return JsonResponse({"error": str(exc)}, status=409)
+            return JsonResponse({"ok": True, "task_id": task_id, "state": "running"})
+
+        @login_required
+        @require_GET
+        def task_status_view(request: HttpRequest, task_id: str) -> JsonResponse:
+            task = plugin._authorized_task(request, task_id)
+            _, out_dir = plugin._task_laz_and_out_dir(task)
+            if out_dir is None:
+                return JsonResponse({"state": "unavailable"})
+            return JsonResponse(read_status(out_dir))
+
+        @login_required
+        @require_GET
+        def download_view(request: HttpRequest, task_id: str, artifact: str) -> HttpResponse:
+            task = plugin._authorized_task(request, task_id)
+            _, out_dir = plugin._task_laz_and_out_dir(task)
+            if out_dir is None:
+                raise Http404("deliverable not found")
+            target = resolve_artifact_path(out_dir, artifact)
+            if target is None:
+                raise Http404("artifact not found")
+            inline = artifact == "qa_html"
+            return FileResponse(
+                target.open("rb"),
+                as_attachment=not inline,
+                filename=target.name,
+                content_type=MIME_BY_ARTIFACT.get(artifact, "application/octet-stream"),
+            )
+
+        return [
+            MountPoint(r"settings$", settings_view),
+            MountPoint(r"auth/code$", auth_code_view),
+            MountPoint(r"auth/verify$", auth_verify_view),
+            MountPoint(r"status$", status_check_view),
+            MountPoint(r"tasks$", tasks_list_view),
+            MountPoint(r"tasks/(?P<task_id>[0-9a-fA-F-]+)/extract$", extract_view),
+            MountPoint(r"tasks/(?P<task_id>[0-9a-fA-F-]+)/status$", task_status_view),
+            MountPoint(r"tasks/(?P<task_id>[0-9a-fA-F-]+)/download/(?P<artifact>[a-z_]+)$", download_view),
+        ]

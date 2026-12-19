@@ -1,0 +1,22 @@
+[general]
+name=North Idaho Labs — LAZ to 3D DXF Road Planimetrics
+qgisMinimumVersion=3.28
+qgisMaximumVersion=4.99
+description=Extract layered 3D road planimetric DXF features (pavement edges, road markings, poles, signs, optional curbs) from mobile or UAV LAS/LAZ point clouds without an SBET trajectory.
+version=0.1.0
+author=North Idaho Labs LLC
+email=contact@northidaholabs.com
+
+about=Converts a single mobile LiDAR (>=80 pts/m2) or low-altitude UAV (15-80 pts/m2) LAS/LAZ point cloud into layered 3D DXF road planimetrics (PAVEMENT_EDGE, MARKING, POLE, SIGN, SIGN_POLE, plus separate dashed SUGGEST_* gap-fill layers) and clickable low-confidence QA flags, preserving exact input coordinates verbatim with no SBET trajectory required.
+
+    External service disclosure: This plugin sends the selected point cloud either to the North Idaho Labs hosted processing API (https://northidaholabs.com/api/corridor — 3 free runs per verified email via 6-digit code, files up to 500 MiB, or provisioned partner API key) OR to a local offline Docker/Podman container (http://127.0.0.1:8787/api/corridor) so point clouds never leave your network.
+
+tracker=https://github.com/northidaholabs/laz-to-dxf-plugins/issues
+repository=https://github.com/northidaholabs/laz-to-dxf-plugins
+homepage=https://northidaholabs.com/laz-to-dxf.html
+tags=lidar,point cloud,laz,las,dxf,cad,road,planimetrics,survey,civil,mobile mapping,uav
+category=Analysis
+icon=icon.svg
+experimental=True
+deprecated=False
+hasProcessingProvider=yes

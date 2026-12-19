@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nil-corridor-dxf-cloudcompare"
+version = "0.1.0"
+description = "CloudCompare-PythonRuntime plugin: LAS/LAZ road corridor point cloud to layered 3D DXF planimetrics and QA flags."
+readme = "README.md"
+license = {text = "GPL-2.0-or-later"}
+authors = [{name = "North Idaho Labs LLC", email = "contact@northidaholabs.com"}]
+requires-python = ">=3.9"
+dependencies = []
+
+[project.urls]
+Homepage = "https://northidaholabs.com/laz-to-dxf.html"
+Repository = "https://github.com/northidaholabs/laz-to-dxf-plugins"
+Issues = "https://github.com/northidaholabs/laz-to-dxf-plugins/issues"
+
+[project.entry-points."cloudcompare.plugins"]
+nil_corridor_dxf = "nil_corridor_dxf_cc.plugin:CorridorDxfPlugin"
+
+[tool.setuptools.packages.find]
+include = ["nil_corridor_dxf_cc*"]

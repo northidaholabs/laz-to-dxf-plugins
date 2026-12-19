@@ -1,0 +1,27 @@
+"""QGIS Processing Provider for North Idaho Labs Corridor DXF."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from qgis.core import QgsProcessingProvider
+from qgis.PyQt.QtGui import QIcon
+
+from .extract_algorithm import ExtractRoadPlanimetricsAlgorithm
+
+
+class CorridorProcessingProvider(QgsProcessingProvider):
+    def id(self) -> str:
+        return "northidaholabs_corridor"
+
+    def name(self) -> str:
+        return "North Idaho Labs"
+
+    def longName(self) -> str:
+        return "North Idaho Labs — LAZ to 3D DXF Road Planimetrics"
+
+    def icon(self) -> QIcon:
+        return QIcon(str(Path(__file__).resolve().parent / "icon.svg"))
+
+    def loadAlgorithms(self) -> None:
+        self.addAlgorithm(ExtractRoadPlanimetricsAlgorithm())

@@ -1,0 +1,210 @@
+{% extends "app/logged_in_base.html" %}
+{% block content %}
+<div class="container" style="max-width:960px;padding:24px 16px;">
+  <h2>North Idaho Labs — Corridor 3D DXF Road Planimetrics</h2>
+  <p class="text-muted">
+    Convert any completed WebODM <code>georeferenced_model.laz</code> (15–80+ pts/m²) into layered 3D road planimetric DXF features
+    (<code>PAVEMENT_EDGE</code>, <code>MARKING</code>, <code>POLE</code>, <code>SIGN</code>, <code>SIGN_POLE</code>) and an interactive 3D QA viewer — no SBET trajectory required.
+  </p>
+
+  <div class="panel panel-default" style="margin-top:18px;">
+    <div class="panel-heading"><strong>1. Processing Backend</strong></div>
+    <div class="panel-body">
+      <div class="form-group">
+        <label style="margin-right:16px;"><input type="radio" name="mode" value="hosted" id="rb-hosted" checked> Hosted API (3 free runs / partner API key)</label>
+        <label><input type="radio" name="mode" value="local" id="rb-local"> Local Offline Docker Container</label>
+      </div>
+
+      <div id="hosted-fields">
+        <div class="form-group">
+          <label for="hosted-url">Hosted API URL</label>
+          <input class="form-control" id="hosted-url" value="https://northidaholabs.com/api/corridor">
+        </div>
+        <div class="row">
+          <div class="col-sm-5">
+            <input class="form-control" id="otp-email" type="email" placeholder="Work email for 6-digit code">
+          </div>
+          <div class="col-sm-3">
+            <button class="btn btn-default btn-block" id="btn-send-code" type="button">Email 6-digit code</button>
+          </div>
+          <div class="col-sm-2">
+            <input class="form-control" id="otp-code" maxlength="6" placeholder="000000">
+          </div>
+          <div class="col-sm-2">
+            <button class="btn btn-primary btn-block" id="btn-verify" type="button">Verify</button>
+          </div>
+        </div>
+        <div class="form-group" style="margin-top:10px;">
+          <label for="hosted-token">Or paste a partner API key (<code>nilc_...</code>)</label>
+          <input class="form-control" id="hosted-token" type="password" placeholder="Leave blank to keep existing saved token">
+        </div>
+      </div>
+
+      <div id="local-fields" style="display:none;">
+        <div class="form-group">
+          <label for="local-url">Local Container URL (<code>python -m corridor.server</code>)</label>
+          <input class="form-control" id="local-url" value="http://127.0.0.1:8787/api/corridor">
+        </div>
+        <div class="form-group">
+          <label for="local-token">Optional Bearer Token (<code>CORRIDOR_SERVER_TOKEN</code>)</label>
+          <input class="form-control" id="local-token" type="password" placeholder="Optional">
+        </div>
+      </div>
+
+      <button class="btn btn-success" id="btn-save" type="button">Save Settings</button>
+      <button class="btn btn-default" id="btn-check" type="button" style="margin-left:8px;">Test Connection</button>
+      <span id="cfg-msg" style="margin-left:12px;"></span>
+    </div>
+  </div>
+
+  <div class="panel panel-default">
+    <div class="panel-heading"><strong>2. Completed Tasks with Point Clouds</strong></div>
+    <div class="panel-body">
+      <div class="checkbox" style="margin-top:0;">
+        <label style="margin-right:16px;"><input type="checkbox" id="opt-curb-pair"> Paired curb breaklines (experimental)</label>
+        <label style="margin-right:16px;"><input type="checkbox" id="opt-include-curb"> Raw CURB layer</label>
+        <label><input type="checkbox" id="opt-marking-color"> Split yellow/white markings</label>
+      </div>
+      <div id="tasks-wrap" style="margin-top:12px;">Loading tasks…</div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var API = "{{ api_base }}";
+  function csrftoken() {
+    var m = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+    return m ? decodeURIComponent(m[1]) : "";
+  }
+  function req(path, opts) {
+    opts = opts || {};
+    var headers = Object.assign({ "Accept": "application/json" }, opts.headers || {});
+    if (opts.method && opts.method !== "GET") {
+      headers["X-CSRFToken"] = csrftoken();
+      headers["Content-Type"] = "application/json";
+    }
+    return fetch(API + path, {
+      method: opts.method || "GET",
+      credentials: "same-origin",
+      headers: headers,
+      body: opts.body ? JSON.stringify(opts.body) : undefined
+    }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); });
+  }
+  function setModeUi() {
+    var local = document.getElementById("rb-local").checked;
+    document.getElementById("hosted-fields").style.display = local ? "none" : "block";
+    document.getElementById("local-fields").style.display = local ? "block" : "none";
+  }
+  document.getElementById("rb-hosted").addEventListener("change", setModeUi);
+  document.getElementById("rb-local").addEventListener("change", setModeUi);
+
+  function setMsg(text) { document.getElementById("cfg-msg").textContent = text; }
+
+  document.getElementById("btn-save").addEventListener("click", function () {
+    var body = {
+      mode: document.getElementById("rb-local").checked ? "local" : "hosted",
+      hosted_url: document.getElementById("hosted-url").value.trim(),
+      local_url: document.getElementById("local-url").value.trim()
+    };
+    var tok = document.getElementById("hosted-token").value.trim();
+    if (tok) body.token = tok;
+    var ltok = document.getElementById("local-token").value.trim();
+    if (ltok) body.local_token = ltok;
+    req("/settings", { method: "POST", body: body }).then(function (r) {
+      setMsg(r.ok ? "Saved." : ("Error: " + (r.data.error || "failed")));
+    });
+  });
+
+  document.getElementById("btn-send-code").addEventListener("click", function () {
+    var email = document.getElementById("otp-email").value.trim();
+    req("/auth/code", { method: "POST", body: { email: email } }).then(function (r) {
+      setMsg(r.ok ? "6-digit code sent." : ("Error: " + (r.data.error || "failed")));
+    });
+  });
+
+  document.getElementById("btn-verify").addEventListener("click", function () {
+    var email = document.getElementById("otp-email").value.trim();
+    var code = document.getElementById("otp-code").value.trim();
+    req("/auth/verify", { method: "POST", body: { email: email, code: code } }).then(function (r) {
+      setMsg(r.ok ? ("Signed in (" + r.data.remaining_runs + "/" + r.data.max_runs + " runs left).") : ("Error: " + (r.data.error || "failed")));
+    });
+  });
+
+  document.getElementById("btn-check").addEventListener("click", function () {
+    req("/status").then(function (r) {
+      if (!r.ok || !r.data.ok) { setMsg("Error: " + (r.data.error || "unreachable")); return; }
+      var me = r.data.me;
+      if (me && me.mode === "local") setMsg("Connected to local container.");
+      else if (me) setMsg("Connected as " + me.email + " (" + me.remaining_runs + "/" + me.max_runs + " runs left).");
+      else setMsg("Server reachable (sign in or save an API key to run).");
+    });
+  });
+
+  function esc(str) {
+    return String(str == null ? "" : str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function renderTasks(rows) {
+    var wrap = document.getElementById("tasks-wrap");
+    if (!rows.length) {
+      wrap.innerHTML = "<p class='text-muted'>No completed tasks with <code>georeferenced_model.laz</code> found.</p>";
+      return;
+    }
+    var html = "<table class='table table-striped'><thead><tr><th>Project / Task</th><th>LAZ Size</th><th>Status</th><th>Actions</th></tr></thead><tbody>";
+    rows.forEach(function (t) {
+      var st = t.extraction || { state: "idle" };
+      var mb = (t.laz_bytes / (1024 * 1024)).toFixed(1) + " MiB";
+      var label = st.state === "running" ? ("Running (" + (st.stage || "working") + ")") : st.state;
+      if (st.state === "failed" && st.error) label += ": " + st.error;
+      var safeId = encodeURIComponent(String(t.task_id || ""));
+      var actions = "<button class='btn btn-xs btn-primary btn-extract' data-id='" + esc(t.task_id) + "'" + (st.state === "running" ? " disabled" : "") + ">Extract 3D DXF</button> ";
+      if (st.state === "finished") {
+        actions += "<a class='btn btn-xs btn-success' href='" + API + "/tasks/" + safeId + "/download/dxf'>DXF</a> ";
+        actions += "<a class='btn btn-xs btn-default' href='" + API + "/tasks/" + safeId + "/download/zip'>ZIP</a> ";
+        actions += "<a class='btn btn-xs btn-info' target='_blank' rel='noopener' href='" + API + "/tasks/" + safeId + "/download/qa_html'>3D QA Viewer</a>";
+      }
+      html += "<tr><td><strong>" + esc(t.project_name) + "</strong> / " + esc(t.task_name) + "</td><td>" + esc(mb) + "</td><td>" + esc(label) + "</td><td>" + actions + "</td></tr>";
+    });
+    html += "</tbody></table>";
+    wrap.innerHTML = html;
+    Array.prototype.forEach.call(wrap.querySelectorAll(".btn-extract"), function (btn) {
+      btn.addEventListener("click", function () {
+        var id = btn.getAttribute("data-id");
+        btn.disabled = true;
+        req("/tasks/" + id + "/extract", {
+          method: "POST",
+          body: {
+            curb_pair: document.getElementById("opt-curb-pair").checked,
+            include_curb: document.getElementById("opt-include-curb").checked,
+            split_marking_color: document.getElementById("opt-marking-color").checked
+          }
+        }).then(function (r) {
+          if (!r.ok) alert(r.data.error || "Could not start extraction");
+          refreshTasks();
+        });
+      });
+    });
+  }
+
+  function refreshTasks() {
+    req("/tasks").then(function (r) { if (r.ok) renderTasks(r.data.tasks || []); });
+  }
+
+  req("/settings").then(function (r) {
+    if (!r.ok) return;
+    document.getElementById("hosted-url").value = r.data.hosted_url || "";
+    document.getElementById("local-url").value = r.data.local_url || "";
+    if (r.data.mode === "local") document.getElementById("rb-local").checked = true;
+    setModeUi();
+  });
+  refreshTasks();
+  window.setInterval(refreshTasks, 6000);
+})();
+</script>
+{% endblock %}
