@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dev tools
+        run: python -m pip install --upgrade pip pytest ruff bandit
+      - name: Lint with ruff
+        run: ruff check qgis/ webodm/ cloudcompare/ tests/
+      - name: Security scan QGIS plugin (plugins.qgis.org Bandit gate)
+        run: bandit -r qgis/nil_corridor_dxf -ll
+      - name: Run offline plugin tests
+        run: pytest -v
+      - name: Smoke-build all 3 release ZIPs
+        run: |
+          mkdir -p dist
+          python3 qgis/package.py --out dist/nil_corridor_dxf.zip
+          python3 webodm/package.py --out dist/corridor_dxf.zip
+          python3 cloudcompare/package.py --out dist/nil_corridor_dxf_cc.zip
+          ls -lh dist/
