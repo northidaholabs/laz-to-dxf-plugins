@@ -36,7 +36,7 @@ MIME_BY_ARTIFACT = {
 
 class Plugin(PluginBase):
     def main_menu(self) -> list[Menu]:
-        return [Menu("Corridor 3D DXF", self.public_url(""), "fa fa-road fa-fw")]
+        return [Menu("North Idaho Labs DXF", self.public_url(""), "fa fa-road fa-fw")]
 
     def _load_cfg(self, user: Any) -> RunnerConfig:
         ds = self.get_user_data_store(user)
@@ -106,7 +106,7 @@ class Plugin(PluginBase):
                 request,
                 self.template_path("app.html"),
                 {
-                    "title": "Corridor 3D DXF Road Planimetrics",
+                    "title": "North Idaho Labs — LAZ 3D DXF & Thermal PV Inspection",
                     "api_base": f"/api/plugins/{self.get_name()}",
                 },
             )
