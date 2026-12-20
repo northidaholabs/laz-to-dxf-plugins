@@ -1,10 +1,11 @@
 [general]
-name=North Idaho Labs — LAZ & Thermal PV to DXF
+name=North Idaho Labs — LAZ, Thermal PV & GPR to DXF
 qgisMinimumVersion=3.28
 qgisMaximumVersion=4.99
-description=Extract layered 3D road planimetric DXF features from LAS/LAZ point clouds and solar PV thermal anomalies (OBB DXF + GeoJSON) from thermal UAV imagery/GeoTIFFs.
-version=0.2.1
-changelog=0.2.1: Add 1-click Plugins -> North Idaho Labs menu actions and toolbar shortcut for both LAZ-to-DXF and Thermal PV Inspection, with automatic first-run Sign-In prompt.
+description=Extract 3D road planimetric DXF from LAS/LAZ point clouds, solar PV thermal anomalies (DXF + GeoJSON) from thermal imagery/GeoTIFFs, and buried utility hyperbolas (DXF + CSV) from GPR radargrams.
+version=0.3.0
+changelog=0.3.0: Add GPR Subsurface Utility to DXF algorithm (.dzt/.dt1/.rd3/B-scan -> 3D profile DXF, schedule CSV, and QA HTML) right inside Plugins -> North Idaho Labs.
+    0.2.1: Add 1-click Plugins -> North Idaho Labs menu actions and toolbar shortcut for both LAZ-to-DXF and Thermal PV Inspection, with automatic first-run Sign-In prompt.
     0.2.0: Add Thermal PV Solar Inspection to DXF & GeoJSON algorithm inside the North Idaho Labs Processing provider (supports loaded GeoTIFF raster layers or thermal image/ZIP files, auto-styles anomalies by severity).
     0.1.1: Fix plugins.qgis.org Bandit findings by using http.client for API calls, allowing only http/https URLs, and renaming patterns that triggered hardcoded-password false positives.
 author=North Idaho Labs LLC
@@ -17,7 +18,7 @@ about=Converts a single mobile LiDAR (>=80 pts/m2) or low-altitude UAV (15-80 pt
 tracker=https://github.com/northidaholabs/laz-to-dxf-plugins/issues
 repository=https://github.com/northidaholabs/laz-to-dxf-plugins
 homepage=https://northidaholabs.com/laz-to-dxf.html
-tags=lidar,point cloud,laz,las,dxf,cad,road,planimetrics,survey,civil,mobile mapping,uav,thermal,solar,pv,photovoltaic,flir
+tags=lidar,point cloud,laz,las,dxf,cad,road,planimetrics,survey,civil,mobile mapping,uav,thermal,solar,pv,photovoltaic,flir,gpr,radargram,subsurface,utility
 category=Analysis
 icon=icon.svg
 experimental=True

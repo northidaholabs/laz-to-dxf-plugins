@@ -68,6 +68,7 @@ def test_qgis_metadata_packaging_and_qa_flags(tmp_path: Path) -> None:
         assert "nil_corridor_dxf/LICENSE" in names
         assert "nil_corridor_dxf/extract_algorithm.py" in names
         assert "nil_corridor_dxf/thermal_pv_algorithm.py" in names
+        assert "nil_corridor_dxf/gpr_algorithm.py" in names
         assert "nil_corridor_dxf/corridor_client.py" in names
         assert not any("__pycache__" in n or n.endswith(".pyc") for n in names)
 

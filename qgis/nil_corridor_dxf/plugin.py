@@ -38,10 +38,13 @@ class NilCorridorDxfPlugin:
         thermal_action = QAction(icon, "Thermal PV Solar Inspection (DXF & GeoJSON)...", parent)
         thermal_action.triggered.connect(lambda: self._run_algorithm("northidaholabs_corridor:extract_thermal_pv_dxf"))
 
+        gpr_action = QAction(icon, "GPR Subsurface Utility to DXF...", parent)
+        gpr_action.triggered.connect(lambda: self._run_algorithm("northidaholabs_corridor:extract_gpr_utility_dxf"))
+
         settings_action = QAction(icon, "Settings / Sign In...", parent)
         settings_action.triggered.connect(self._open_settings)
 
-        for act in (laz_action, thermal_action, settings_action):
+        for act in (laz_action, thermal_action, gpr_action, settings_action):
             self.iface.addPluginToMenu(self.MENU_NAME, act)
             self.actions.append(act)
 
