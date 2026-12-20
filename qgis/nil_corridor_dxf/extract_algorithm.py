@@ -49,7 +49,7 @@ class ExtractRoadPlanimetricsAlgorithm(QgsProcessingAlgorithm):
     LOAD_IN_QGIS = "LOAD_IN_QGIS"
     OPEN_QA_HTML = "OPEN_QA_HTML"
     API_URL_OVERRIDE = "API_URL_OVERRIDE"
-    API_TOKEN_OVERRIDE = "API_TOKEN_OVERRIDE"
+    API_AUTH_OVERRIDE = "API_AUTH_OVERRIDE"
 
     OUTPUT_DXF = "OUTPUT_DXF"
     OUTPUT_QA_FLAGS = "OUTPUT_QA_FLAGS"
@@ -143,7 +143,7 @@ class ExtractRoadPlanimetricsAlgorithm(QgsProcessingAlgorithm):
         self.addParameter(p_url)
 
         p_tok = QgsProcessingParameterString(
-            self.API_TOKEN_OVERRIDE,
+            self.API_AUTH_OVERRIDE,
             "Bearer token / API key override (blank uses saved Settings)",
             defaultValue="",
             optional=True,
@@ -171,7 +171,7 @@ class ExtractRoadPlanimetricsAlgorithm(QgsProcessingAlgorithm):
         load_layers = self.parameterAsBool(parameters, self.LOAD_IN_QGIS, context)
         open_html = self.parameterAsBool(parameters, self.OPEN_QA_HTML, context)
         url_override = self.parameterAsString(parameters, self.API_URL_OVERRIDE, context).strip()
-        tok_override = self.parameterAsString(parameters, self.API_TOKEN_OVERRIDE, context).strip()
+        tok_override = self.parameterAsString(parameters, self.API_AUTH_OVERRIDE, context).strip()
 
         cloud_path = Path(cloud_str)
         if not cloud_path.is_file():
