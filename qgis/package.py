@@ -4,6 +4,7 @@ Syncs `corridor/client.py` into `nil_corridor_dxf/corridor_client.py` first so t
 packaged plugin always ships the exact canonical stdlib client, and strips caches.
 
 Usage:
+  python3 qgis/package.py [--out /tmp/nil_corridor_dxf.zip] [--sync-only]
   python3 corridor/plugins/qgis/package.py [--out /tmp/nil_corridor_dxf.zip] [--sync-only]
 """
 
@@ -15,8 +16,18 @@ import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-REPO_ROOT = HERE.parents[2]
-CANONICAL_CLIENT = REPO_ROOT / "corridor" / "client.py"
+
+
+def _canonical_client() -> Path:
+    """Locate corridor/client.py in either the monorepo or this plugins repo."""
+    for root in HERE.parents:
+        candidate = root / "corridor" / "client.py"
+        if candidate.is_file():
+            return candidate
+    return HERE.parent / "corridor" / "client.py"
+
+
+CANONICAL_CLIENT = _canonical_client()
 PLUGIN_DIR = HERE / "nil_corridor_dxf"
 VENDORED_CLIENT = PLUGIN_DIR / "corridor_client.py"
 SKIP_NAMES = {"__pycache__", ".DS_Store", ".pytest_cache"}
