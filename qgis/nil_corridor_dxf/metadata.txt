@@ -1,10 +1,11 @@
 [general]
-name=North Idaho Labs — LAZ to 3D DXF Road Planimetrics
+name=North Idaho Labs — LAZ & Thermal PV to DXF
 qgisMinimumVersion=3.28
 qgisMaximumVersion=4.99
 description=Extract layered 3D road planimetric DXF features from LAS/LAZ point clouds and solar PV thermal anomalies (OBB DXF + GeoJSON) from thermal UAV imagery/GeoTIFFs.
-version=0.2.0
-changelog=0.2.0: Add Thermal PV Solar Inspection to DXF & GeoJSON algorithm inside the North Idaho Labs Processing provider (supports loaded GeoTIFF raster layers or thermal image/ZIP files, auto-styles anomalies by severity).
+version=0.2.1
+changelog=0.2.1: Add 1-click Plugins -> North Idaho Labs menu actions and toolbar shortcut for both LAZ-to-DXF and Thermal PV Inspection, with automatic first-run Sign-In prompt.
+    0.2.0: Add Thermal PV Solar Inspection to DXF & GeoJSON algorithm inside the North Idaho Labs Processing provider (supports loaded GeoTIFF raster layers or thermal image/ZIP files, auto-styles anomalies by severity).
     0.1.1: Fix plugins.qgis.org Bandit findings by using http.client for API calls, allowing only http/https URLs, and renaming patterns that triggered hardcoded-password false positives.
 author=North Idaho Labs LLC
 email=contact@northidaholabs.com

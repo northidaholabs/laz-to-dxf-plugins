@@ -1,15 +1,19 @@
 {% extends "app/logged_in_base.html" %}
 {% block content %}
 <div class="container" style="max-width:960px;padding:24px 16px;">
-  <h2>North Idaho Labs — Corridor 3D DXF Road Planimetrics</h2>
+  <h2>North Idaho Labs — LAZ 3D DXF &amp; Thermal PV Inspection</h2>
   <p class="text-muted">
-    Convert any completed WebODM <code>georeferenced_model.laz</code> (15–80+ pts/m²) into layered 3D road planimetric DXF features
-    (<code>PAVEMENT_EDGE</code>, <code>MARKING</code>, <code>POLE</code>, <code>SIGN</code>, <code>SIGN_POLE</code>) and an interactive 3D QA viewer — no SBET trajectory required.
+    Run 1-click CAD &amp; GIS extraction on any completed WebODM task:
+    <code>georeferenced_model.laz</code> &rarr; layered 3D road planimetrics DXF + 3D QA viewer, or
+    <code>odm_orthophoto.tif</code> &rarr; solar PV panel OBB DXF, GeoJSON, CSV &amp; thermal QA viewer.
   </p>
 
   <div class="panel panel-default" style="margin-top:18px;">
-    <div class="panel-heading"><strong>1. Processing Backend</strong></div>
-    <div class="panel-body">
+    <div class="panel-heading" style="display:flex;justify-content:space-between;align-items:center;">
+      <strong>1. Processing Backend <span id="conn-badge" class="label label-default" style="margin-left:8px;">Checking…</span></strong>
+      <button class="btn btn-xs btn-default" id="btn-toggle-settings" type="button">Show / Hide Settings</button>
+    </div>
+    <div class="panel-body" id="settings-body">
       <div class="form-group">
         <label style="margin-right:16px;"><input type="radio" name="mode" value="hosted" id="rb-hosted" checked> Hosted API (3 free runs / partner API key)</label>
         <label><input type="radio" name="mode" value="local" id="rb-local"> Local Offline Docker Container</label>
@@ -58,7 +62,7 @@
   </div>
 
   <div class="panel panel-default">
-    <div class="panel-heading"><strong>2. Completed Tasks with Point Clouds</strong></div>
+    <div class="panel-heading"><strong>2. Completed Tasks (Point Clouds &amp; Thermal Orthos)</strong></div>
     <div class="panel-body">
       <div class="checkbox" style="margin-top:0;">
         <label style="margin-right:16px;"><input type="checkbox" id="opt-curb-pair"> Paired curb breaklines (experimental)</label>
@@ -220,12 +224,27 @@
     req("/tasks").then(function (r) { if (r.ok) renderTasks(r.data.tasks || []); });
   }
 
+  var settingsBody = document.getElementById("settings-body");
+  var connBadge = document.getElementById("conn-badge");
+  document.getElementById("btn-toggle-settings").addEventListener("click", function () {
+    settingsBody.style.display = settingsBody.style.display === "none" ? "" : "none";
+  });
+
   req("/settings").then(function (r) {
     if (!r.ok) return;
     document.getElementById("hosted-url").value = r.data.hosted_url || "";
     document.getElementById("local-url").value = r.data.local_url || "";
     if (r.data.mode === "local") document.getElementById("rb-local").checked = true;
     setModeUi();
+    var ready = r.data.mode === "local" || Boolean(r.data.has_token);
+    if (ready) {
+      connBadge.className = "label label-success";
+      connBadge.textContent = r.data.mode === "local" ? "Ready · Local Container" : "Signed In · Hosted API";
+      settingsBody.style.display = "none";
+    } else {
+      connBadge.className = "label label-warning";
+      connBadge.textContent = "Sign in or configure below";
+    }
   });
   refreshTasks();
   window.setInterval(refreshTasks, 6000);
