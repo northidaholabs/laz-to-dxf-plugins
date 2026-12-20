@@ -8,6 +8,7 @@ from qgis.core import QgsProcessingProvider
 from qgis.PyQt.QtGui import QIcon
 
 from .extract_algorithm import ExtractRoadPlanimetricsAlgorithm
+from .gpr_algorithm import ExtractGprDxfAlgorithm
 from .thermal_pv_algorithm import ExtractThermalPvAlgorithm
 
 
@@ -19,7 +20,7 @@ class CorridorProcessingProvider(QgsProcessingProvider):
         return "North Idaho Labs"
 
     def longName(self) -> str:
-        return "North Idaho Labs — LAZ & Thermal PV to DXF"
+        return "North Idaho Labs — LAZ, Thermal PV & GPR to DXF"
 
     def icon(self) -> QIcon:
         return QIcon(str(Path(__file__).resolve().parent / "icon.svg"))
@@ -27,3 +28,4 @@ class CorridorProcessingProvider(QgsProcessingProvider):
     def loadAlgorithms(self) -> None:
         self.addAlgorithm(ExtractRoadPlanimetricsAlgorithm())
         self.addAlgorithm(ExtractThermalPvAlgorithm())
+        self.addAlgorithm(ExtractGprDxfAlgorithm())
