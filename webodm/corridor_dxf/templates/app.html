@@ -153,38 +153,62 @@
   function renderTasks(rows) {
     var wrap = document.getElementById("tasks-wrap");
     if (!rows.length) {
-      wrap.innerHTML = "<p class='text-muted'>No completed tasks with <code>georeferenced_model.laz</code> found.</p>";
+      wrap.innerHTML = "<p class='text-muted'>No completed tasks with <code>georeferenced_model.laz</code> or <code>odm_orthophoto.tif</code> found.</p>";
       return;
     }
-    var html = "<table class='table table-striped'><thead><tr><th>Project / Task</th><th>LAZ Size</th><th>Status</th><th>Actions</th></tr></thead><tbody>";
+    var html = "<table class='table table-striped'><thead><tr><th>Project / Task</th><th>Assets</th><th>Status</th><th>Actions</th></tr></thead><tbody>";
     rows.forEach(function (t) {
       var st = t.extraction || { state: "idle" };
-      var mb = (t.laz_bytes / (1024 * 1024)).toFixed(1) + " MiB";
-      var label = st.state === "running" ? ("Running (" + (st.stage || "working") + ")") : st.state;
-      if (st.state === "failed" && st.error) label += ": " + st.error;
-      var safeId = encodeURIComponent(String(t.task_id || ""));
-      var actions = "<button class='btn btn-xs btn-primary btn-extract' data-id='" + esc(t.task_id) + "'" + (st.state === "running" ? " disabled" : "") + ">Extract 3D DXF</button> ";
-      if (st.state === "finished") {
-        actions += "<a class='btn btn-xs btn-success' href='" + API + "/tasks/" + safeId + "/download/dxf'>DXF</a> ";
-        actions += "<a class='btn btn-xs btn-default' href='" + API + "/tasks/" + safeId + "/download/zip'>ZIP</a> ";
-        actions += "<a class='btn btn-xs btn-info' target='_blank' rel='noopener' href='" + API + "/tasks/" + safeId + "/download/qa_html'>3D QA Viewer</a>";
+      var tst = t.thermal_extraction || { state: "idle" };
+      var assets = [];
+      if (t.has_laz) assets.push("LAZ " + (t.laz_bytes / (1024 * 1024)).toFixed(1) + " MiB");
+      if (t.has_ortho) assets.push("Ortho " + (t.ortho_bytes / (1024 * 1024)).toFixed(1) + " MiB");
+      var labels = [];
+      if (t.has_laz) {
+        var l1 = "Corridor: " + (st.state === "running" ? ("Running (" + (st.stage || "working") + ")") : st.state);
+        if (st.state === "failed" && st.error) l1 += ": " + st.error;
+        labels.push(l1);
       }
-      html += "<tr><td><strong>" + esc(t.project_name) + "</strong> / " + esc(t.task_name) + "</td><td>" + esc(mb) + "</td><td>" + esc(label) + "</td><td>" + actions + "</td></tr>";
+      if (t.has_ortho) {
+        var l2 = "Thermal PV: " + (tst.state === "running" ? ("Running (" + (tst.stage || "working") + ")") : tst.state);
+        if (tst.state === "failed" && tst.error) l2 += ": " + tst.error;
+        labels.push(l2);
+      }
+      var safeId = encodeURIComponent(String(t.task_id || ""));
+      var actions = "";
+      if (t.has_laz) {
+        actions += "<button class='btn btn-xs btn-primary btn-extract' data-type='corridor' data-id='" + esc(t.task_id) + "'" + (st.state === "running" ? " disabled" : "") + ">Extract 3D DXF</button> ";
+        if (st.state === "finished") {
+          actions += "<a class='btn btn-xs btn-success' href='" + API + "/tasks/" + safeId + "/download/dxf'>DXF</a> ";
+          actions += "<a class='btn btn-xs btn-default' href='" + API + "/tasks/" + safeId + "/download/zip'>ZIP</a> ";
+          actions += "<a class='btn btn-xs btn-info' target='_blank' rel='noopener' href='" + API + "/tasks/" + safeId + "/download/qa_html'>3D QA</a> ";
+        }
+      }
+      if (t.has_ortho) {
+        actions += "<button class='btn btn-xs btn-warning btn-extract' data-type='thermal_pv' data-id='" + esc(t.task_id) + "'" + (tst.state === "running" ? " disabled" : "") + ">Inspect Thermal PV</button> ";
+        if (tst.state === "finished") {
+          actions += "<a class='btn btn-xs btn-success' href='" + API + "/tasks/" + safeId + "/download/dxf?job_type=thermal_pv'>PV DXF</a> ";
+          actions += "<a class='btn btn-xs btn-default' href='" + API + "/tasks/" + safeId + "/download/geojson?job_type=thermal_pv'>GeoJSON</a> ";
+          actions += "<a class='btn btn-xs btn-default' href='" + API + "/tasks/" + safeId + "/download/csv?job_type=thermal_pv'>CSV</a> ";
+          actions += "<a class='btn btn-xs btn-info' target='_blank' rel='noopener' href='" + API + "/tasks/" + safeId + "/download/qa_html?job_type=thermal_pv'>PV QA</a>";
+        }
+      }
+      html += "<tr><td><strong>" + esc(t.project_name) + "</strong> / " + esc(t.task_name) + "</td><td>" + esc(assets.join(" · ")) + "</td><td>" + esc(labels.join(" | ")) + "</td><td>" + actions + "</td></tr>";
     });
     html += "</tbody></table>";
     wrap.innerHTML = html;
     Array.prototype.forEach.call(wrap.querySelectorAll(".btn-extract"), function (btn) {
       btn.addEventListener("click", function () {
         var id = btn.getAttribute("data-id");
+        var jtype = btn.getAttribute("data-type") || "corridor";
         btn.disabled = true;
-        req("/tasks/" + id + "/extract", {
-          method: "POST",
-          body: {
-            curb_pair: document.getElementById("opt-curb-pair").checked,
-            include_curb: document.getElementById("opt-include-curb").checked,
-            split_marking_color: document.getElementById("opt-marking-color").checked
-          }
-        }).then(function (r) {
+        var body = { job_type: jtype };
+        if (jtype === "corridor") {
+          body.curb_pair = document.getElementById("opt-curb-pair").checked;
+          body.include_curb = document.getElementById("opt-include-curb").checked;
+          body.split_marking_color = document.getElementById("opt-marking-color").checked;
+        }
+        req("/tasks/" + id + "/extract", { method: "POST", body: body }).then(function (r) {
           if (!r.ok) alert(r.data.error || "Could not start extraction");
           refreshTasks();
         });

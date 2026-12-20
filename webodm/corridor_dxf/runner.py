@@ -19,7 +19,7 @@ from .corridor_client import CorridorClient, CorridorError
 HOSTED_URL = "https://northidaholabs.com/api/corridor"
 LOCAL_URL = "http://127.0.0.1:8787/api/corridor"
 STATUS_FILE = "corridor-dxf-status.json"
-ALLOWED_ARTIFACTS = ("zip", "dxf", "qa_html", "qa_json", "summary")
+ALLOWED_ARTIFACTS = ("zip", "dxf", "geojson", "csv", "qa_html", "qa_json", "summary")
 
 
 def _iso_now() -> str:
@@ -88,12 +88,13 @@ def run_task_extraction(
     cfg: RunnerConfig,
     *,
     options: dict[str, bool] | None = None,
+    job_type: str = "corridor",
     poll_s: float = 5.0,
 ) -> dict[str, Any]:
-    """Synchronously run one WebODM task's `.laz` cloud through CorridorClient and persist status."""
+    """Synchronously run one WebODM task asset through CorridorClient and persist status."""
     started_at = _iso_now()
     if not laz_path.is_file():
-        doc = {"state": "failed", "error": f"Point cloud not found: {laz_path.name}", "updated_at": _iso_now()}
+        doc = {"state": "failed", "job_type": job_type, "error": f"Input asset not found: {laz_path.name}", "updated_at": _iso_now()}
         write_status(out_dir, doc)
         return doc
 
@@ -102,6 +103,7 @@ def run_task_extraction(
         {
             "state": "running",
             "stage": "creating_job",
+            "job_type": job_type,
             "mode": cfg.mode,
             "input_file": laz_path.name,
             "started_at": started_at,
@@ -109,8 +111,9 @@ def run_task_extraction(
         },
     )
 
-    client = CorridorClient(cfg.active_url, token=cfg.active_token, user_agent="nil-corridor-webodm/0.1")
-    out_zip = out_dir / f"{laz_path.stem}-road-planimetrics.zip"
+    client = CorridorClient(cfg.active_url, token=cfg.active_token, user_agent="nil-corridor-webodm/0.2")
+    zip_suffix = "thermal-pv" if job_type == "thermal_pv" else "road-planimetrics"
+    out_zip = out_dir / f"{laz_path.stem}-{zip_suffix}.zip"
 
     def on_stage(stage: str) -> None:
         write_status(
@@ -118,6 +121,7 @@ def run_task_extraction(
             {
                 "state": "running",
                 "stage": stage,
+                "job_type": job_type,
                 "mode": cfg.mode,
                 "input_file": laz_path.name,
                 "started_at": started_at,
@@ -131,12 +135,14 @@ def run_task_extraction(
             out_zip,
             extract_dir=out_dir,
             options=options or {},
+            job_type=job_type if job_type != "corridor" else None,
             poll_s=poll_s,
             on_stage=on_stage,
         )
     except (CorridorError, OSError) as exc:
         fail_doc = {
             "state": "failed",
+            "job_type": job_type,
             "mode": cfg.mode,
             "input_file": laz_path.name,
             "started_at": started_at,
@@ -155,6 +161,7 @@ def run_task_extraction(
 
     done_doc: dict[str, Any] = {
         "state": "finished",
+        "job_type": job_type,
         "mode": cfg.mode,
         "job_id": res.job_id,
         "input_file": laz_path.name,
@@ -165,6 +172,8 @@ def run_task_extraction(
         "artifacts": {
             "zip": _rel(res.zip_path),
             "dxf": _rel(res.dxf_path),
+            "geojson": _rel(res.geojson_path),
+            "csv": _rel(res.csv_path),
             "qa_html": _rel(res.qa_html_path),
             "qa_json": _rel(res.qa_json_path),
             "summary": _rel(res.summary_path),
@@ -180,6 +189,7 @@ def start_task_extraction_async(
     cfg: RunnerConfig,
     *,
     options: dict[str, bool] | None = None,
+    job_type: str = "corridor",
     poll_s: float = 5.0,
 ) -> threading.Thread:
     """Launch `run_task_extraction` in a background daemon thread."""
@@ -191,6 +201,7 @@ def start_task_extraction_async(
         {
             "state": "running",
             "stage": "queued",
+            "job_type": job_type,
             "mode": cfg.mode,
             "input_file": laz_path.name,
             "started_at": _iso_now(),
@@ -200,8 +211,8 @@ def start_task_extraction_async(
     t = threading.Thread(
         target=run_task_extraction,
         args=(laz_path, out_dir, cfg),
-        kwargs={"options": options, "poll_s": poll_s},
-        name=f"corridor-webodm-{out_dir.name}",
+        kwargs={"options": options, "job_type": job_type, "poll_s": poll_s},
+        name=f"corridor-webodm-{job_type}-{out_dir.name}",
         daemon=True,
     )
     t.start()

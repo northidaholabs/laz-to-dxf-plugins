@@ -61,6 +61,8 @@ class RunResult:
     qa_json_path: Path | None = None
     qa_html_path: Path | None = None
     summary_path: Path | None = None
+    geojson_path: Path | None = None
+    csv_path: Path | None = None
     remaining_runs: int | None = None
 
 
@@ -107,6 +109,8 @@ def extract_deliverable(zip_path: Path, dest_dir: Path) -> dict[str, Path | None
     qa_json_path: Path | None = None
     qa_html_path: Path | None = None
     summary_path: Path | None = None
+    geojson_path: Path | None = None
+    csv_path: Path | None = None
 
     with zipfile.ZipFile(zip_path, "r") as zf:
         for info in zf.infolist():
@@ -130,16 +134,22 @@ def extract_deliverable(zip_path: Path, dest_dir: Path) -> dict[str, Path | None
                 dxf_path = target
             elif low.endswith("-qa.json") and qa_json_path is None:
                 qa_json_path = target
-            elif low.endswith("-qa.html") and qa_html_path is None:
+            elif (low.endswith("-qa.html") or low == "qa.html") and qa_html_path is None:
                 qa_html_path = target
-            elif low == "summary.txt" and summary_path is None:
+            elif low in ("summary.txt", "summary.json") and summary_path is None:
                 summary_path = target
+            elif low.endswith(".geojson") and geojson_path is None:
+                geojson_path = target
+            elif low.endswith(".csv") and csv_path is None:
+                csv_path = target
 
     return {
         "dxf_path": dxf_path,
         "qa_json_path": qa_json_path,
         "qa_html_path": qa_html_path,
         "summary_path": summary_path,
+        "geojson_path": geojson_path,
+        "csv_path": csv_path,
     }
 
 
@@ -271,11 +281,19 @@ class CorridorClient:
     def me(self) -> dict[str, Any]:
         return self._json_request("GET", "/me")
 
-    def create_job(self, path: Path, *, options: dict[str, bool] | None = None) -> dict[str, Any]:
+    def create_job(
+        self,
+        path: Path,
+        *,
+        options: dict[str, bool] | None = None,
+        job_type: str | None = None,
+    ) -> dict[str, Any]:
         if not path.is_file():
-            raise FileNotFoundError(f"point cloud not found: {path}")
+            raise FileNotFoundError(f"input file not found: {path}")
         size_bytes = path.stat().st_size
         payload: dict[str, Any] = {"filename": path.name, "size_bytes": size_bytes}
+        if job_type:
+            payload["job_type"] = job_type
         if options:
             payload["options"] = dict(options)
         return self._json_request("POST", "/jobs", payload)
@@ -433,6 +451,7 @@ class CorridorClient:
         *,
         extract_dir: Path | None = None,
         options: dict[str, bool] | None = None,
+        job_type: str | None = None,
         poll_s: float = 5.0,
         timeout_s: float = 3600.0,
         on_stage: Callable[[str], None] | None = None,
@@ -444,7 +463,7 @@ class CorridorClient:
         """End-to-end helper: create job -> upload -> start -> poll -> download -> optional extract."""
         if on_stage:
             on_stage("creating_job")
-        job = self.create_job(laz_path, options=options)
+        job = self.create_job(laz_path, options=options, job_type=job_type)
         job_id = str(job["job_id"])
         upload_url = str(job["upload_url"])
         upload_headers = job.get("headers") if isinstance(job.get("headers"), dict) else None
@@ -487,6 +506,8 @@ class CorridorClient:
             qa_json_path=extracted.get("qa_json_path"),
             qa_html_path=extracted.get("qa_html_path"),
             summary_path=extracted.get("summary_path"),
+            geojson_path=extracted.get("geojson_path"),
+            csv_path=extracted.get("csv_path"),
             remaining_runs=remaining,
         )
 

@@ -2,9 +2,10 @@
 name=North Idaho Labs — LAZ to 3D DXF Road Planimetrics
 qgisMinimumVersion=3.28
 qgisMaximumVersion=4.99
-description=Extract layered 3D road planimetric DXF features (pavement edges, road markings, poles, signs, optional curbs) from mobile or UAV LAS/LAZ point clouds without an SBET trajectory.
-version=0.1.1
-changelog=0.1.1: Fix plugins.qgis.org Bandit findings by using http.client for API calls, allowing only http/https URLs, and renaming patterns that triggered hardcoded-password false positives.
+description=Extract layered 3D road planimetric DXF features from LAS/LAZ point clouds and solar PV thermal anomalies (OBB DXF + GeoJSON) from thermal UAV imagery/GeoTIFFs.
+version=0.2.0
+changelog=0.2.0: Add Thermal PV Solar Inspection to DXF & GeoJSON algorithm inside the North Idaho Labs Processing provider (supports loaded GeoTIFF raster layers or thermal image/ZIP files, auto-styles anomalies by severity).
+    0.1.1: Fix plugins.qgis.org Bandit findings by using http.client for API calls, allowing only http/https URLs, and renaming patterns that triggered hardcoded-password false positives.
 author=North Idaho Labs LLC
 email=contact@northidaholabs.com
 
@@ -15,7 +16,7 @@ about=Converts a single mobile LiDAR (>=80 pts/m2) or low-altitude UAV (15-80 pt
 tracker=https://github.com/northidaholabs/laz-to-dxf-plugins/issues
 repository=https://github.com/northidaholabs/laz-to-dxf-plugins
 homepage=https://northidaholabs.com/laz-to-dxf.html
-tags=lidar,point cloud,laz,las,dxf,cad,road,planimetrics,survey,civil,mobile mapping,uav
+tags=lidar,point cloud,laz,las,dxf,cad,road,planimetrics,survey,civil,mobile mapping,uav,thermal,solar,pv,photovoltaic,flir
 category=Analysis
 icon=icon.svg
 experimental=True

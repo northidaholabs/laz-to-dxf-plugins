@@ -1,8 +1,8 @@
 {
   "webodmMinVersion": "2.0.0",
-  "name": "Corridor 3D DXF Road Planimetrics",
-  "version": "0.1.0",
-  "description": "Extract layered 3D road planimetric DXF features (pavement edges, road markings, poles, signs, optional curbs) and a 3D QA viewer from WebODM georeferenced_model.laz point clouds via North Idaho Labs hosted API (3 free runs / API key) or a local Docker sidecar container.",
+  "name": "Corridor 3D DXF & Thermal PV Inspection",
+  "version": "0.2.0",
+  "description": "Extract layered 3D road planimetric DXF features from georeferenced_model.laz and solar PV thermal anomalies (OBB DXF, GeoJSON, CSV, QA viewer) from odm_orthophoto.tif via North Idaho Labs hosted API (3 free runs / API key) or a local Docker sidecar container.",
   "author": "North Idaho Labs LLC <contact@northidaholabs.com>",
   "homepage": "https://northidaholabs.com/laz-to-dxf.html",
   "license": "AGPL-3.0-or-later"

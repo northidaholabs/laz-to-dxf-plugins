@@ -26,6 +26,8 @@ from .runner import (
 MIME_BY_ARTIFACT = {
     "zip": "application/zip",
     "dxf": "application/dxf",
+    "geojson": "application/geo+json",
+    "csv": "text/csv; charset=utf-8",
     "qa_html": "text/html; charset=utf-8",
     "qa_json": "application/json",
     "summary": "text/plain; charset=utf-8",
@@ -80,17 +82,22 @@ class Plugin(PluginBase):
             raise Http404("task not found")
         return task
 
-    def _task_laz_and_out_dir(self, task: Task) -> tuple[Path | None, Path | None]:
+    def _task_asset_and_out_dir(self, task: Task, job_type: str = "corridor") -> tuple[Path | None, Path | None]:
+        asset_name = "odm_orthophoto.tif" if job_type == "thermal_pv" else "georeferenced_model.laz"
+        subdir = "thermal_pv_dxf" if job_type == "thermal_pv" else "corridor_dxf"
         try:
-            laz_str = task.get_asset_download_path("georeferenced_model.laz")
+            asset_str = task.get_asset_download_path(asset_name)
         except Exception:  # noqa: BLE001
             return None, None
-        if not laz_str:
+        if not asset_str:
             return None, None
-        laz_path = Path(laz_str)
-        if not laz_path.is_file():
+        asset_path = Path(asset_str)
+        if not asset_path.is_file():
             return None, None
-        return laz_path, laz_path.parent / "corridor_dxf"
+        return asset_path, asset_path.parent / subdir
+
+    def _task_laz_and_out_dir(self, task: Task) -> tuple[Path | None, Path | None]:
+        return self._task_asset_and_out_dir(task, "corridor")
 
     def app_mount_points(self) -> list[MountPoint]:
         @login_required
@@ -200,16 +207,21 @@ class Plugin(PluginBase):
             for task in qs:
                 if not request.user.has_perm("view_project", task.project):
                     continue
-                laz_path, out_dir = plugin._task_laz_and_out_dir(task)
-                if laz_path is None or out_dir is None:
+                laz_path, laz_out = plugin._task_asset_and_out_dir(task, "corridor")
+                ortho_path, ortho_out = plugin._task_asset_and_out_dir(task, "thermal_pv")
+                if laz_path is None and ortho_path is None:
                     continue
                 rows.append(
                     {
                         "task_id": str(task.id),
                         "project_name": task.project.name,
                         "task_name": task.name or str(task.id),
-                        "laz_bytes": laz_path.stat().st_size,
-                        "extraction": read_status(out_dir),
+                        "has_laz": laz_path is not None,
+                        "laz_bytes": laz_path.stat().st_size if laz_path is not None else 0,
+                        "has_ortho": ortho_path is not None,
+                        "ortho_bytes": ortho_path.stat().st_size if ortho_path is not None else 0,
+                        "extraction": read_status(laz_out) if laz_out is not None else {"state": "unavailable"},
+                        "thermal_extraction": read_status(ortho_out) if ortho_out is not None else {"state": "unavailable"},
                     }
                 )
             return JsonResponse({"tasks": rows})
@@ -218,32 +230,43 @@ class Plugin(PluginBase):
         @require_POST
         def extract_view(request: HttpRequest, task_id: str) -> JsonResponse:
             task = plugin._authorized_task(request, task_id)
-            laz_path, out_dir = plugin._task_laz_and_out_dir(task)
-            if laz_path is None or out_dir is None:
-                return JsonResponse({"error": "Task has no georeferenced_model.laz point cloud yet"}, status=400)
             try:
                 payload = json.loads(request.body.decode("utf-8") or "{}")
             except (ValueError, UnicodeDecodeError):
                 return JsonResponse({"error": "invalid JSON"}, status=400)
-            options = {
-                "include_curb": bool(payload.get("include_curb", False)),
-                "curb_pair": bool(payload.get("curb_pair", False)),
-                "split_marking_color": bool(payload.get("split_marking_color", False)),
-            }
+            job_type = str(payload.get("job_type") or "corridor").strip()
+            if job_type not in ("corridor", "thermal_pv"):
+                return JsonResponse({"error": "job_type must be 'corridor' or 'thermal_pv'"}, status=400)
+            asset_path, out_dir = plugin._task_asset_and_out_dir(task, job_type)
+            if asset_path is None or out_dir is None:
+                missing = "odm_orthophoto.tif" if job_type == "thermal_pv" else "georeferenced_model.laz"
+                return JsonResponse({"error": f"Task has no {missing} asset yet"}, status=400)
+            options = (
+                {}
+                if job_type == "thermal_pv"
+                else {
+                    "include_curb": bool(payload.get("include_curb", False)),
+                    "curb_pair": bool(payload.get("curb_pair", False)),
+                    "split_marking_color": bool(payload.get("split_marking_color", False)),
+                }
+            )
             cfg = plugin._load_cfg(request.user)
             if cfg.mode == "hosted" and not cfg.active_token:
                 return JsonResponse({"error": "Sign in or save an API key first, or switch to Local Container mode."}, status=401)
             try:
-                start_task_extraction_async(laz_path, out_dir, cfg, options=options)
+                start_task_extraction_async(asset_path, out_dir, cfg, options=options, job_type=job_type)
             except RuntimeError as exc:
                 return JsonResponse({"error": str(exc)}, status=409)
-            return JsonResponse({"ok": True, "task_id": task_id, "state": "running"})
+            return JsonResponse({"ok": True, "task_id": task_id, "job_type": job_type, "state": "running"})
 
         @login_required
         @require_GET
         def task_status_view(request: HttpRequest, task_id: str) -> JsonResponse:
             task = plugin._authorized_task(request, task_id)
-            _, out_dir = plugin._task_laz_and_out_dir(task)
+            job_type = str(request.GET.get("job_type") or "corridor").strip()
+            if job_type not in ("corridor", "thermal_pv"):
+                return JsonResponse({"error": "invalid job_type"}, status=400)
+            _, out_dir = plugin._task_asset_and_out_dir(task, job_type)
             if out_dir is None:
                 return JsonResponse({"state": "unavailable"})
             return JsonResponse(read_status(out_dir))
@@ -252,7 +275,10 @@ class Plugin(PluginBase):
         @require_GET
         def download_view(request: HttpRequest, task_id: str, artifact: str) -> HttpResponse:
             task = plugin._authorized_task(request, task_id)
-            _, out_dir = plugin._task_laz_and_out_dir(task)
+            job_type = str(request.GET.get("job_type") or "corridor").strip()
+            if job_type not in ("corridor", "thermal_pv"):
+                raise Http404("invalid job_type")
+            _, out_dir = plugin._task_asset_and_out_dir(task, job_type)
             if out_dir is None:
                 raise Http404("deliverable not found")
             target = resolve_artifact_path(out_dir, artifact)

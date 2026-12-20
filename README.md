@@ -1,19 +1,20 @@
-# North Idaho Labs — LAZ to 3D DXF Plugins
+# North Idaho Labs — LAZ & Thermal PV to DXF Plugins
 
-Open-source desktop and web plugins that convert mobile LiDAR (`>= 80 pts/m²`) or low-altitude UAV (`15–80 pts/m²`) `.las`/`.laz` road corridor point clouds into **layered 3D DXF road planimetrics** (`PAVEMENT_EDGE`, `MARKING`, `POLE`, `SIGN`, `SIGN_POLE`, optional `CURB` / `CURB_FLOWLINE` / `CURB_TOP`, plus separate dashed `SUGGEST_*` gap-fill layers) and clickable low-confidence QA flags.
+Open-source desktop and web plugins for North Idaho Labs' spatial AI pipelines:
 
-No SBET trajectory is required, and input coordinates are preserved verbatim.
+- **LAZ to 3D DXF Road Planimetrics:** Converts mobile LiDAR (`>= 80 pts/m²`) or low-altitude UAV (`15–80 pts/m²`) `.las`/`.laz` road corridor point clouds into layered 3D DXF (`PAVEMENT_EDGE`, `MARKING`, `POLE`, `SIGN`, `SIGN_POLE`, optional curbs, plus dashed `SUGGEST_*` gap-fill layers) and clickable low-confidence QA flags. No SBET trajectory required.
+- **Thermal PV Solar Inspection to DXF & GeoJSON (v0.2.0+):** Detects solar PV panels and thermal anomalies (`PV_HOTSPOT_HIGH`, `PV_HOTSPOT_WARN`, `PV_COLD_ANOMALY`, `PV_PANEL`) from radiometric DJI/FLIR thermal imagery or georeferenced GeoTIFF orthomosaics (e.g. WebODM `odm_orthophoto.tif`), outputting OBB CAD DXF, severity-styled WGS84 GeoJSON, CSV, and an interactive QA viewer.
 
-- **Product & live 3D samples:** https://northidaholabs.com/laz-to-dxf.html
+- **Product & live samples:** https://northidaholabs.com/laz-to-dxf.html · https://northidaholabs.com/thermal-pv-to-dxf.html
 - **Releases (installable ZIPs):** https://github.com/northidaholabs/laz-to-dxf-plugins/releases
 
 ## Included Plugins
 
-| Platform | Directory | License | Install |
-|---|---|---|---|
-| **QGIS** (3.28+) | [`qgis/`](qgis/README.md) | GPL-2.0-or-later | *Plugins → Manage and Install Plugins → Install from ZIP* (`nil_corridor_dxf.zip`) |
-| **WebODM** (2.0+) | [`webodm/`](webodm/README.md) | AGPL-3.0-or-later | *Admin → Plugins → Upload* (`corridor_dxf.zip`, no Webpack rebuild) |
-| **CloudCompare** (`CloudCompare-PythonRuntime`) | [`cloudcompare/`](cloudcompare/README.md) | GPL-2.0-or-later | `pip install` from `nil_corridor_dxf_cc.zip` or run `run_in_cloudcompare.py` in Python Script Runner |
+| Platform | Directory | Tools Included | License | Install |
+|---|---|---|---|---|
+| **QGIS** (3.28+) | [`qgis/`](qgis/README.md) | LAZ to 3D DXF + Thermal PV Solar Inspection | GPL-2.0-or-later | *Plugins → Manage and Install Plugins → Install from ZIP* (`nil_corridor_dxf.zip`) |
+| **WebODM** (2.0+) | [`webodm/`](webodm/README.md) | LAZ to 3D DXF + Thermal PV Solar Inspection | AGPL-3.0-or-later | *Admin → Plugins → Upload* (`corridor_dxf.zip`, no Webpack rebuild) |
+| **CloudCompare** (`CloudCompare-PythonRuntime`) | [`cloudcompare/`](cloudcompare/README.md) | LAZ to 3D DXF | GPL-2.0-or-later | `pip install` from `nil_corridor_dxf_cc.zip` or run `run_in_cloudcompare.py` in Python Script Runner |
 
 ## Execution Modes
 
