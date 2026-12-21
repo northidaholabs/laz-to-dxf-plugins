@@ -2,8 +2,8 @@
 
 Open-source desktop and web plugins for North Idaho Labs' spatial AI pipelines:
 
-- **LAZ to 3D DXF Road Planimetrics:** Converts mobile LiDAR (`>= 80 pts/m²`) or low-altitude UAV (`15–80 pts/m²`) `.las`/`.laz` road corridor point clouds into layered 3D DXF (`PAVEMENT_EDGE`, `MARKING`, `POLE`, `SIGN`, `SIGN_POLE`, optional curbs, plus dashed `SUGGEST_*` gap-fill layers) and clickable low-confidence QA flags. No SBET trajectory required.
-- **Thermal PV Solar Inspection to DXF & GeoJSON (v0.2.0+):** Detects solar PV panels and thermal anomalies (`PV_HOTSPOT_HIGH`, `PV_HOTSPOT_WARN`, `PV_COLD_ANOMALY`, `PV_PANEL`) from radiometric DJI/FLIR thermal imagery or georeferenced GeoTIFF orthomosaics (e.g. WebODM `odm_orthophoto.tif`), outputting OBB CAD DXF, severity-styled WGS84 GeoJSON, CSV, and an interactive QA viewer.
+- **LAZ to 3D DXF Linework Extraction & Road Planimetrics:** Automated point cloud drafting from mobile LiDAR (`>= 80 pts/m²`) or low-altitude UAV (`15–80 pts/m²`) `.las`/`.laz` road corridors into layered 3D DXF breaklines, edge of pavement, curb extraction, lane markings, poles, and signs (`PAVEMENT_EDGE`, `MARKING`, `POLE`, `SIGN`, `SIGN_POLE`, optional curbs, plus dashed `SUGGEST_*` gap-fill layers) and clickable low-confidence QA flags. No SBET trajectory required.
+- **Thermal PV Solar Panel Inspection & Hotspot Detection to DXF & GeoJSON (v0.2.0+):** Automated solar panel inspection and hotspot detection (`PV_HOTSPOT_HIGH`, `PV_HOTSPOT_WARN`, `PV_COLD_ANOMALY`, `PV_PANEL`) from radiometric DJI Mavic 3T / FLIR thermal imagery or georeferenced GeoTIFF thermal orthophotos (e.g. WebODM `odm_orthophoto.tif`), outputting OBB CAD DXF, severity-styled WGS84 GeoJSON, CSV, and an interactive QA report.
 
 - **Product & live samples:** https://northidaholabs.com/laz-to-dxf.html · https://northidaholabs.com/thermal-pv-to-dxf.html
 - **Releases (installable ZIPs):** https://github.com/northidaholabs/laz-to-dxf-plugins/releases

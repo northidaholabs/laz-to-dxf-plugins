@@ -2,7 +2,7 @@
 name=North Idaho Labs — LAZ, Thermal PV & GPR to DXF
 qgisMinimumVersion=3.28
 qgisMaximumVersion=4.99
-description=Extract 3D road planimetric DXF from LAS/LAZ point clouds, solar PV thermal anomalies (DXF + GeoJSON) from thermal imagery/GeoTIFFs, and buried utility hyperbolas (DXF + CSV) from GPR radargrams.
+description=Point cloud linework extraction (breaklines, edge of pavement, curb extraction, road planimetrics) from LAS/LAZ to 3D DXF, solar panel inspection and hotspot detection (DXF + GeoJSON) from thermal imagery/orthophotos, and buried utility hyperbolas from GPR radargrams.
 version=0.3.0
 changelog=0.3.0: Add GPR Subsurface Utility to DXF algorithm (.dzt/.dt1/.rd3/B-scan -> 3D profile DXF, schedule CSV, and QA HTML) right inside Plugins -> North Idaho Labs.
     0.2.1: Add 1-click Plugins -> North Idaho Labs menu actions and toolbar shortcut for both LAZ-to-DXF and Thermal PV Inspection, with automatic first-run Sign-In prompt.
@@ -11,14 +11,14 @@ changelog=0.3.0: Add GPR Subsurface Utility to DXF algorithm (.dzt/.dt1/.rd3/B-s
 author=North Idaho Labs LLC
 email=contact@northidaholabs.com
 
-about=Converts a single mobile LiDAR (>=80 pts/m2) or low-altitude UAV (15-80 pts/m2) LAS/LAZ point cloud into layered 3D DXF road planimetrics (PAVEMENT_EDGE, MARKING, POLE, SIGN, SIGN_POLE, plus separate dashed SUGGEST_* gap-fill layers) and clickable low-confidence QA flags, preserving exact input coordinates verbatim with no SBET trajectory required.
+about=Automated point cloud drafting and linework extraction: converts a single mobile LiDAR (>=80 pts/m2) or low-altitude UAV (15-80 pts/m2) LAS/LAZ point cloud into layered 3D DXF road planimetrics, breaklines, edge of pavement, and curb extraction (PAVEMENT_EDGE, MARKING, POLE, SIGN, SIGN_POLE, plus separate dashed SUGGEST_* gap-fill layers) and clickable low-confidence QA flags, preserving exact input coordinates verbatim with no SBET trajectory required. Also includes solar panel inspection & thermal hotspot detection (Mavic 3T / thermal orthophotos to DXF & GeoJSON) and GPR utility locate post-processing.
 
     External service disclosure: This plugin sends the selected point cloud either to the North Idaho Labs hosted processing API (https://northidaholabs.com/api/corridor — 3 free runs per verified email via 6-digit code, files up to 500 MiB, or provisioned partner API key) OR to a local offline Docker/Podman container (http://127.0.0.1:8787/api/corridor) so point clouds never leave your network.
 
 tracker=https://github.com/northidaholabs/laz-to-dxf-plugins/issues
 repository=https://github.com/northidaholabs/laz-to-dxf-plugins
 homepage=https://northidaholabs.com/laz-to-dxf.html
-tags=lidar,point cloud,laz,las,dxf,cad,road,planimetrics,survey,civil,mobile mapping,uav,thermal,solar,pv,photovoltaic,flir,gpr,radargram,subsurface,utility
+tags=lidar,point cloud,laz,las,dxf,cad,linework extraction,feature extraction,breaklines,curb extraction,edge of pavement,road,planimetrics,survey,civil,mobile mapping,uav,thermal,solar,pv,photovoltaic,solar panel inspection,hotspot detection,flir,gpr,radargram,subsurface,utility
 category=Analysis
 icon=icon.svg
 experimental=True
