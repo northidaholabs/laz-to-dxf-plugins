@@ -41,10 +41,13 @@ class NilCorridorDxfPlugin:
         gpr_action = QAction(icon, "GPR Subsurface Utility to DXF...", parent)
         gpr_action.triggered.connect(lambda: self._run_algorithm("northidaholabs_corridor:extract_gpr_utility_dxf"))
 
+        sonar_action = QAction(icon, "Sonar & Bathymetry to 3D DXF...", parent)
+        sonar_action.triggered.connect(lambda: self._run_algorithm("northidaholabs_corridor:extract_sonar_bathy_dxf"))
+
         settings_action = QAction(icon, "Settings / Sign In...", parent)
         settings_action.triggered.connect(self._open_settings)
 
-        for act in (laz_action, thermal_action, gpr_action, settings_action):
+        for act in (laz_action, thermal_action, gpr_action, sonar_action, settings_action):
             self.iface.addPluginToMenu(self.MENU_NAME, act)
             self.actions.append(act)
 

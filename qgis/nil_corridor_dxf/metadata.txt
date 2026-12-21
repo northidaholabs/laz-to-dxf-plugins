@@ -1,10 +1,11 @@
 [general]
-name=North Idaho Labs — LAZ, Thermal PV & GPR to DXF
+name=North Idaho Labs — LAZ, Thermal PV, GPR & Sonar to DXF
 qgisMinimumVersion=3.28
 qgisMaximumVersion=4.99
-description=Point cloud linework extraction (breaklines, edge of pavement, curb extraction, road planimetrics) from LAS/LAZ to 3D DXF, solar panel inspection and hotspot detection (DXF + GeoJSON) from thermal imagery/orthophotos, and buried utility hyperbolas from GPR radargrams.
-version=0.3.0
-changelog=0.3.0: Add GPR Subsurface Utility to DXF algorithm (.dzt/.dt1/.rd3/B-scan -> 3D profile DXF, schedule CSV, and QA HTML) right inside Plugins -> North Idaho Labs.
+description=Point cloud linework extraction (breaklines, edge of pavement, curb extraction, road planimetrics) from LAS/LAZ to 3D DXF, solar panel inspection and hotspot detection (DXF + GeoJSON) from thermal imagery/orthophotos, buried utility hyperbolas from GPR radargrams, and cleaned 3D bathymetry contours from raw sonar surveys.
+version=0.4.0
+changelog=0.4.0: Add Sonar & Bathymetry to 3D DXF algorithm (.csv/.xyz/.tif/.laz -> cleaned 3D contour DXF, clean XYZ, and QA HTML) right inside Plugins -> North Idaho Labs.
+    0.3.0: Add GPR Subsurface Utility to DXF algorithm (.dzt/.dt1/.rd3/B-scan -> 3D profile DXF, schedule CSV, and QA HTML) right inside Plugins -> North Idaho Labs.
     0.2.1: Add 1-click Plugins -> North Idaho Labs menu actions and toolbar shortcut for both LAZ-to-DXF and Thermal PV Inspection, with automatic first-run Sign-In prompt.
     0.2.0: Add Thermal PV Solar Inspection to DXF & GeoJSON algorithm inside the North Idaho Labs Processing provider (supports loaded GeoTIFF raster layers or thermal image/ZIP files, auto-styles anomalies by severity).
     0.1.1: Fix plugins.qgis.org Bandit findings by using http.client for API calls, allowing only http/https URLs, and renaming patterns that triggered hardcoded-password false positives.
@@ -18,7 +19,7 @@ about=Automated point cloud drafting and linework extraction: converts a single 
 tracker=https://github.com/northidaholabs/laz-to-dxf-plugins/issues
 repository=https://github.com/northidaholabs/laz-to-dxf-plugins
 homepage=https://northidaholabs.com/laz-to-dxf.html
-tags=lidar,point cloud,laz,las,dxf,cad,linework extraction,feature extraction,breaklines,curb extraction,edge of pavement,road,planimetrics,survey,civil,mobile mapping,uav,thermal,solar,pv,photovoltaic,solar panel inspection,hotspot detection,flir,gpr,radargram,subsurface,utility
+tags=lidar,point cloud,laz,las,dxf,cad,linework extraction,feature extraction,breaklines,curb extraction,edge of pavement,road,planimetrics,survey,civil,mobile mapping,uav,thermal,solar,pv,photovoltaic,solar panel inspection,hotspot detection,flir,gpr,radargram,subsurface,utility,sonar,bathymetry,hydrography,contours
 category=Analysis
 icon=icon.svg
 experimental=True
