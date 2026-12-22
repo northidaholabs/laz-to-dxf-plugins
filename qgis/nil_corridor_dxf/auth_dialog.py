@@ -79,6 +79,18 @@ class CorridorAuthDialog(QDialog):
         l_form.addRow("Bearer token:", self._local_token)
         root.addWidget(self._local_box)
 
+        # Quick links for self-serve credits & air-gapped local workstation license
+        links_lbl = QLabel(
+            '<a href="https://northidaholabs.com/buyers.html">Buy Credits ($79 / $199)</a>'
+            ' &middot; '
+            '<a href="https://northidaholabs.com/buyers.html#local">Local Workstation License ($1,499 + nilabs install-local)</a>'
+            ' &middot; '
+            '<a href="https://northidaholabs.com/tools.html">Web Tools</a>'
+        )
+        links_lbl.setOpenExternalLinks(True)
+        links_lbl.setWordWrap(True)
+        root.addWidget(links_lbl)
+
         # Test connection row
         test_row = QHBoxLayout()
         self._btn_test = QPushButton("Test Connection / Check Runs")

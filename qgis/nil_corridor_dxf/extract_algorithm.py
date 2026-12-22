@@ -23,6 +23,11 @@ from qgis.core import (
     QgsVectorLayer,
 )
 
+try:
+    from qgis.core import QgsPointCloudLayer
+except ImportError:  # QGIS builds without PDAL point-cloud provider
+    QgsPointCloudLayer = None  # type: ignore[assignment]
+
 from .corridor_client import CorridorCancelledError, CorridorClient, CorridorError
 from .qa_flags import write_qa_flags_geojson
 from .settings import load_settings
@@ -46,12 +51,14 @@ class ExtractRoadPlanimetricsAlgorithm(QgsProcessingAlgorithm):
     INCLUDE_CURB = "INCLUDE_CURB"
     CURB_PAIR = "CURB_PAIR"
     SPLIT_MARKING_COLOR = "SPLIT_MARKING_COLOR"
+    CLASSIFY_LAS = "CLASSIFY_LAS"
     LOAD_IN_QGIS = "LOAD_IN_QGIS"
     OPEN_QA_HTML = "OPEN_QA_HTML"
     API_URL_OVERRIDE = "API_URL_OVERRIDE"
     API_AUTH_OVERRIDE = "API_AUTH_OVERRIDE"
 
     OUTPUT_DXF = "OUTPUT_DXF"
+    OUTPUT_CLASSIFIED_LAZ = "OUTPUT_CLASSIFIED_LAZ"
     OUTPUT_QA_FLAGS = "OUTPUT_QA_FLAGS"
     OUTPUT_QA_HTML = "OUTPUT_QA_HTML"
     OUTPUT_ZIP = "OUTPUT_ZIP"
@@ -120,6 +127,13 @@ class ExtractRoadPlanimetricsAlgorithm(QgsProcessingAlgorithm):
         )
         self.addParameter(
             QgsProcessingParameterBoolean(
+                self.CLASSIFY_LAS,
+                "Export ASPRS LAS 1.4 classified point cloud (v5-multiclass)",
+                defaultValue=True,
+            )
+        )
+        self.addParameter(
+            QgsProcessingParameterBoolean(
                 self.LOAD_IN_QGIS,
                 "Load extracted DXF and QA flags into current QGIS project",
                 defaultValue=True,
@@ -152,6 +166,7 @@ class ExtractRoadPlanimetricsAlgorithm(QgsProcessingAlgorithm):
         self.addParameter(p_tok)
 
         self.addOutput(QgsProcessingOutputFile(self.OUTPUT_DXF, "Extracted 3D DXF"))
+        self.addOutput(QgsProcessingOutputFile(self.OUTPUT_CLASSIFIED_LAZ, "ASPRS LAS 1.4 Classified Point Cloud (LAZ)"))
         self.addOutput(QgsProcessingOutputFile(self.OUTPUT_QA_FLAGS, "QA Low-Confidence Flags (GeoJSON)"))
         self.addOutput(QgsProcessingOutputFile(self.OUTPUT_QA_HTML, "3D WebGL QA Viewer (HTML)"))
         self.addOutput(QgsProcessingOutputFile(self.OUTPUT_ZIP, "Deliverable ZIP"))
@@ -168,6 +183,7 @@ class ExtractRoadPlanimetricsAlgorithm(QgsProcessingAlgorithm):
         include_curb = self.parameterAsBool(parameters, self.INCLUDE_CURB, context)
         curb_pair = self.parameterAsBool(parameters, self.CURB_PAIR, context)
         split_color = self.parameterAsBool(parameters, self.SPLIT_MARKING_COLOR, context)
+        classify_las = self.parameterAsBool(parameters, self.CLASSIFY_LAS, context)
         load_layers = self.parameterAsBool(parameters, self.LOAD_IN_QGIS, context)
         open_html = self.parameterAsBool(parameters, self.OPEN_QA_HTML, context)
         url_override = self.parameterAsString(parameters, self.API_URL_OVERRIDE, context).strip()
@@ -196,6 +212,7 @@ class ExtractRoadPlanimetricsAlgorithm(QgsProcessingAlgorithm):
             "include_curb": include_curb,
             "curb_pair": curb_pair,
             "split_marking_color": split_color,
+            "classify_las": classify_las,
         }
 
         stage_progress = {
@@ -273,6 +290,20 @@ class ExtractRoadPlanimetricsAlgorithm(QgsProcessingAlgorithm):
                     context.temporaryLayerStore().addMapLayer(qa_layer)
                     details = QgsProcessingContext.LayerDetails(qa_layer.name(), context.project(), self.OUTPUT_QA_FLAGS)
                     context.addLayerToLoadOnCompletion(qa_layer.id(), details)
+            if (
+                QgsPointCloudLayer is not None
+                and res.classified_laz_path
+                and res.classified_laz_path.is_file()
+            ):
+                pc_layer = QgsPointCloudLayer(str(res.classified_laz_path), f"{cloud_path.stem} (ASPRS Classified)", "pdal")
+                if pc_layer.isValid():
+                    if not pc_layer.crs().isValid() and project_crs.isValid():
+                        pc_layer.setCrs(project_crs)
+                    context.temporaryLayerStore().addMapLayer(pc_layer)
+                    details = QgsProcessingContext.LayerDetails(
+                        pc_layer.name(), context.project(), self.OUTPUT_CLASSIFIED_LAZ
+                    )
+                    context.addLayerToLoadOnCompletion(pc_layer.id(), details)
 
         if open_html and res.qa_html_path and res.qa_html_path.is_file():
             webbrowser.open(res.qa_html_path.resolve().as_uri())
@@ -280,6 +311,7 @@ class ExtractRoadPlanimetricsAlgorithm(QgsProcessingAlgorithm):
         feedback.setProgress(100)
         return {
             self.OUTPUT_DXF: str(res.dxf_path) if res.dxf_path else "",
+            self.OUTPUT_CLASSIFIED_LAZ: str(res.classified_laz_path) if res.classified_laz_path else "",
             self.OUTPUT_QA_FLAGS: str(qa_flags_path) if qa_flags_path else "",
             self.OUTPUT_QA_HTML: str(res.qa_html_path) if res.qa_html_path else "",
             self.OUTPUT_ZIP: str(res.zip_path),

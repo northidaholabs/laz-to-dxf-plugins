@@ -28,6 +28,7 @@ def _load_module(name: str, path: Path) -> Any:
     spec = importlib.util.spec_from_file_location(name, path)
     assert spec is not None and spec.loader is not None
     mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
     spec.loader.exec_module(mod)
     return mod
 
@@ -154,3 +155,17 @@ def test_cloudcompare_packaging_config_and_qa_csv(tmp_path: Path) -> None:
         assert "10.000000,20.000000,5.000000,1,0.3500,SIGN" in csv_path.read_text(encoding="utf-8")
     finally:
         sys.path.remove(str(CC_ROOT))
+
+
+def test_extract_deliverable_finds_v5_classified_laz_and_receipt(tmp_path: Path) -> None:
+    client = _load_module("qgis_corridor_client_v5", QGIS_ROOT / "nil_corridor_dxf" / "corridor_client.py")
+
+    zpath = tmp_path / "out.zip"
+    with zipfile.ZipFile(zpath, "w") as zf:
+        zf.writestr("road.dxf", "0\nEOF\n")
+        zf.writestr("road-classified.laz", b"LASF")
+        zf.writestr("receipt.json", '{"schema": "nilabs-receipt/v1"}')
+    res = client.extract_deliverable(zpath, tmp_path / "extracted")
+    assert res["dxf_path"] is not None and res["dxf_path"].name == "road.dxf"
+    assert res["classified_laz_path"] is not None and res["classified_laz_path"].name == "road-classified.laz"
+    assert res["receipt_path"] is not None and res["receipt_path"].name == "receipt.json"
