@@ -15,7 +15,26 @@ from typing import Any
 
 from .config import HOSTED_URL, LOCAL_URL, PluginConfig, load_config, save_config
 from .corridor_client import CorridorCancelledError, CorridorClient, CorridorError
-from .workflow import ExtractionOutcome, extract_corridor
+from .workflow import ExtractionOutcome, extract_job
+
+JOB_FILE_FILTERS = {
+    "corridor": ("Select LAS/LAZ Point Cloud", "LiDAR Point Clouds (*.laz *.las *.LAZ *.LAS)"),
+    "canopy": ("Select Forestry LAS/LAZ Stand", "LiDAR Point Clouds (*.laz *.las *.LAZ *.LAS)"),
+    "gpr": (
+        "Select GPR Radargram or B-scan",
+        "GPR Radargrams (*.dzt *.dt1 *.rd3 *.npy *.npz *.csv *.png *.jpg *.jpeg *.tif *.tiff)",
+    ),
+    "sonar": (
+        "Select Sonar / Bathymetry Survey",
+        "Bathymetry Surveys (*.csv *.xyz *.txt *.tsv *.tif *.tiff *.las *.laz)",
+    ),
+}
+JOB_TITLES = {
+    "corridor": "Corridor DXF",
+    "canopy": "Forestry Canopy Inventory",
+    "gpr": "GPR Subsurface Utility",
+    "sonar": "Sonar and Bathymetry",
+}
 
 LOG = logging.getLogger(__name__)
 
@@ -37,7 +56,7 @@ def show_settings_dialog(parent: Any = None) -> PluginConfig | None:
     cfg = load_config()
 
     dlg = QtWidgets.QDialog(parent)
-    dlg.setWindowTitle("North Idaho Labs — Corridor DXF Settings")
+    dlg.setWindowTitle("North Idaho Labs: Corridor DXF Settings")
     dlg.setMinimumWidth(460)
     layout = QtWidgets.QVBoxLayout(dlg)
 
@@ -182,13 +201,16 @@ def _add_qa_flags_to_db(cc: Any, pycc: Any, outcome: ExtractionOutcome, global_s
         LOG.warning("Could not add QA flag cloud to CloudCompare DB Tree: %s", exc)
 
 
-def run_extract_action(parent: Any = None) -> None:
-    """Interactive CloudCompare action: export/pick LAZ -> extract DXF -> load into DB Tree."""
+def run_extract_action(parent: Any = None, job_type: str = "corridor") -> None:
+    """Interactive CloudCompare action: export/pick input -> extract DXF -> load into DB Tree."""
     import pycc
 
     QtWidgets, QtCore = _import_qt()
     cc = pycc.GetInstance()
     cfg = load_config()
+    title = JOB_TITLES.get(job_type, "Corridor DXF")
+    pick_caption, pick_filter = JOB_FILE_FILTERS.get(job_type, JOB_FILE_FILTERS["corridor"])
+    use_selected_cloud = job_type in ("corridor", "canopy")
 
     if cfg.mode == "hosted" and not cfg.active_token:
         updated = show_settings_dialog(parent)
@@ -198,7 +220,8 @@ def run_extract_action(parent: Any = None) -> None:
 
     selected_cloud = None
     global_shift = None
-    if cc.haveSelection():
+    laz_path: Path | None = None
+    if use_selected_cloud and cc.haveSelection():
         for ent in cc.getSelectedEntities():
             if isinstance(ent, pycc.ccPointCloud):
                 selected_cloud = ent
@@ -218,7 +241,7 @@ def run_extract_action(parent: Any = None) -> None:
             temp_export_dir.cleanup()
             QtWidgets.QMessageBox.warning(
                 parent,
-                "North Idaho Labs Corridor DXF",
+                f"North Idaho Labs {title}",
                 "Could not export the selected cloud to LAZ. Please pick a .las/.laz file from disk instead.",
             )
             selected_cloud = None
@@ -226,13 +249,16 @@ def run_extract_action(parent: Any = None) -> None:
     if selected_cloud is None:
         picked, _ = QtWidgets.QFileDialog.getOpenFileName(
             parent,
-            "Select LAS/LAZ Point Cloud",
+            pick_caption,
             "",
-            "LiDAR Point Clouds (*.laz *.las *.LAZ *.LAS)",
+            pick_filter,
         )
         if not picked:
             return
         laz_path = Path(picked)
+
+    if laz_path is None:
+        return
 
     out_dir_str = QtWidgets.QFileDialog.getExistingDirectory(
         parent,
@@ -245,8 +271,8 @@ def run_extract_action(parent: Any = None) -> None:
         return
     out_dir = Path(out_dir_str)
 
-    progress = QtWidgets.QProgressDialog("Starting Corridor DXF extraction...", "Cancel", 0, 100, parent)
-    progress.setWindowTitle("North Idaho Labs — Corridor DXF")
+    progress = QtWidgets.QProgressDialog(f"Starting {title} extraction...", "Cancel", 0, 100, parent)
+    progress.setWindowTitle(f"North Idaho Labs: {title}")
     progress.setWindowModality(QtCore.Qt.WindowModal)
     progress.setMinimumDuration(0)
     progress.setValue(2)
@@ -272,10 +298,11 @@ def run_extract_action(parent: Any = None) -> None:
 
     def _worker() -> None:
         try:
-            state["outcome"] = extract_corridor(
+            state["outcome"] = extract_job(
                 laz_path,
                 out_dir,
                 cfg,
+                job_type=job_type,
                 on_stage=_on_stage,
                 on_upload_progress=_on_upload,
                 on_download_progress=_on_download,
@@ -304,18 +331,20 @@ def run_extract_action(parent: Any = None) -> None:
     if state["error"] is not None:
         err = state["error"]
         if isinstance(err, CorridorCancelledError):
-            QtWidgets.QMessageBox.information(parent, "North Idaho Labs Corridor DXF", "Extraction cancelled.")
+            QtWidgets.QMessageBox.information(parent, f"North Idaho Labs {title}", "Extraction cancelled.")
         elif isinstance(err, CorridorError):
-            QtWidgets.QMessageBox.critical(parent, "North Idaho Labs Corridor DXF", f"API Error: {err}")
+            QtWidgets.QMessageBox.critical(parent, f"North Idaho Labs {title}", f"API Error: {err}")
         else:
-            QtWidgets.QMessageBox.critical(parent, "North Idaho Labs Corridor DXF", f"Extraction failed: {err}")
+            QtWidgets.QMessageBox.critical(parent, f"North Idaho Labs {title}", f"Extraction failed: {err}")
         return
 
     outcome: ExtractionOutcome = state["outcome"]
+    load_params = pycc.FileIOFilter.LoadParameters()
+    load_params.alwaysDisplayLoadDialog = False
     if outcome.run.dxf_path and outcome.run.dxf_path.is_file():
-        load_params = pycc.FileIOFilter.LoadParameters()
-        load_params.alwaysDisplayLoadDialog = False
         cc.loadFile(str(outcome.run.dxf_path), load_params)
+    if outcome.run.classified_laz_path and outcome.run.classified_laz_path.is_file():
+        cc.loadFile(str(outcome.run.classified_laz_path), load_params)
 
     _add_qa_flags_to_db(cc, pycc, outcome, global_shift=global_shift)
     cc.updateUI()
@@ -325,12 +354,24 @@ def run_extract_action(parent: Any = None) -> None:
 
     QtWidgets.QMessageBox.information(
         parent,
-        "North Idaho Labs Corridor DXF",
-        f"Done! Loaded 3D DXF into CloudCompare.\n"
+        f"North Idaho Labs {title}",
+        f"Done. Loaded deliverables into CloudCompare.\n"
         f"DXF: {outcome.run.dxf_path}\n"
         f"Low-confidence QA flags: {len(outcome.qa_flags)}\n"
         f"Job ID: {outcome.run.job_id}",
     )
+
+
+def run_canopy_action(parent: Any = None) -> None:
+    run_extract_action(parent, job_type="canopy")
+
+
+def run_gpr_action(parent: Any = None) -> None:
+    run_extract_action(parent, job_type="gpr")
+
+
+def run_sonar_action(parent: Any = None) -> None:
+    run_extract_action(parent, job_type="sonar")
 
 
 try:
@@ -355,7 +396,10 @@ class CorridorDxfPlugin(_PLUGIN_BASE):  # type: ignore[misc]
 
         return [
             pycc.Action(name="Extract 3D Road Planimetrics (DXF)...", target=run_extract_action),
-            pycc.Action(name="Corridor DXF Settings & Sign In...", target=show_settings_dialog),
+            pycc.Action(name="Forestry and Canopy Tree Inventory...", target=run_canopy_action),
+            pycc.Action(name="GPR Subsurface Utility to DXF...", target=run_gpr_action),
+            pycc.Action(name="Sonar and Bathymetry to 3D DXF...", target=run_sonar_action),
+            pycc.Action(name="Corridor DXF Settings and Sign In...", target=show_settings_dialog),
         ]
 
     def stop(self) -> None:

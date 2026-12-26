@@ -181,7 +181,7 @@ class ExtractGprDxfAlgorithm(QgsProcessingAlgorithm):
         feedback.setProgress(98.0)
 
         if load_in_qgis and res.dxf_path is not None and res.dxf_path.is_file():
-            dxf_layer = QgsVectorLayer(str(res.dxf_path), f"{input_path.stem} — GPR Profile DXF", "ogr")
+            dxf_layer = QgsVectorLayer(str(res.dxf_path), f"{input_path.stem} GPR Profile DXF", "ogr")
             if dxf_layer.isValid():
                 context.temporaryLayerStore().addMapLayer(dxf_layer)
                 details = QgsProcessingContext.LayerDetails(dxf_layer.name(), QgsProject.instance(), self.OUTPUT_DXF)

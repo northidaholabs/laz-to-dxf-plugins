@@ -56,6 +56,10 @@ def test_qgis_metadata_packaging_and_qa_flags(tmp_path: Path) -> None:
     for key in ("name", "qgisMinimumVersion", "description", "version", "author", "email", "about", "tracker", "repository", "homepage"):
         assert general.get(key, "").strip(), f"missing metadata.txt key: {key}"
     assert general.get("hasProcessingProvider") == "yes"
+    assert general.get("version") == "0.6.0"
+    assert general.get("experimental") == "False"
+    assert "prod-v6.2-multiclass" in general["about"]
+    assert "forestry" in general["tags"]
     assert "northidaholabs/laz-to-dxf-plugins" in general["repository"]
     assert "northidaholabs.com/api/corridor" in general["about"]
 
@@ -71,6 +75,7 @@ def test_qgis_metadata_packaging_and_qa_flags(tmp_path: Path) -> None:
         assert "nil_corridor_dxf/thermal_pv_algorithm.py" in names
         assert "nil_corridor_dxf/gpr_algorithm.py" in names
         assert "nil_corridor_dxf/sonar_algorithm.py" in names
+        assert "nil_corridor_dxf/forestry_algorithm.py" in names
         assert "nil_corridor_dxf/corridor_client.py" in names
         assert not any("__pycache__" in n or n.endswith(".pyc") for n in names)
 
@@ -89,7 +94,9 @@ def test_qgis_metadata_packaging_and_qa_flags(tmp_path: Path) -> None:
 def test_webodm_manifest_packaging_and_runner_guards(tmp_path: Path) -> None:
     manifest = json.loads((WEBODM_PLUGIN / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["license"] == "AGPL-3.0-or-later"
-    assert manifest["version"]
+    assert manifest["version"] == "0.3.0"
+    assert "prod-v6.2-multiclass" in manifest["description"]
+    assert "Forestry" in manifest["name"]
 
     pkg = _load_module("webodm_package", WEBODM_ROOT / "package.py")
     out_zip = tmp_path / "corridor_dxf.zip"
@@ -122,6 +129,8 @@ def test_webodm_manifest_packaging_and_runner_guards(tmp_path: Path) -> None:
 def test_cloudcompare_packaging_config_and_qa_csv(tmp_path: Path) -> None:
     pyproject_text = (CC_ROOT / "pyproject.toml").read_text(encoding="utf-8")
     assert '[project.entry-points."cloudcompare.plugins"]' in pyproject_text
+    assert 'version = "0.2.0"' in pyproject_text
+    assert "forestry canopy" in pyproject_text
     assert "northidaholabs/laz-to-dxf-plugins" in pyproject_text
 
     pkg = _load_module("cc_package", CC_ROOT / "package.py")
@@ -169,3 +178,71 @@ def test_extract_deliverable_finds_v5_classified_laz_and_receipt(tmp_path: Path)
     assert res["dxf_path"] is not None and res["dxf_path"].name == "road.dxf"
     assert res["classified_laz_path"] is not None and res["classified_laz_path"].name == "road-classified.laz"
     assert res["receipt_path"] is not None and res["receipt_path"].name == "receipt.json"
+
+
+def test_extract_deliverable_finds_canopy_inventory_artifacts(tmp_path: Path) -> None:
+    client = _load_module("qgis_corridor_client_canopy", QGIS_ROOT / "nil_corridor_dxf" / "corridor_client.py")
+
+    zpath = tmp_path / "stand.zip"
+    with zipfile.ZipFile(zpath, "w") as zf:
+        zf.writestr("canopy_trees.dxf", "0\nEOF\n")
+        zf.writestr("trees.gpkg", b"gpkg")
+        zf.writestr("trees.csv", "tree_id,height_m\n1,12.4\n")
+        zf.writestr("canopy_segmented.las", b"LASF")
+        zf.writestr("qa_flags.json", '{"flagged": [{"x": 1.0, "y": 2.0, "z": 3.0, "layer": "TREE_CROWN", "confidence": 0.4}]}')
+        zf.writestr("summary.txt", "Detected trees: 1\n")
+        zf.writestr("receipt.json", '{"schema": "nilabs-receipt/v1", "job_type": "canopy"}')
+    res = client.extract_deliverable(zpath, tmp_path / "canopy-extracted")
+    assert res["dxf_path"] is not None and res["dxf_path"].name == "canopy_trees.dxf"
+    assert res["gpkg_path"] is not None and res["gpkg_path"].name == "trees.gpkg"
+    assert res["csv_path"] is not None and res["csv_path"].name == "trees.csv"
+    assert res["classified_laz_path"] is not None and res["classified_laz_path"].name == "canopy_segmented.las"
+    assert res["qa_json_path"] is not None and res["qa_json_path"].name == "qa_flags.json"
+    assert res["receipt_path"] is not None and res["receipt_path"].name == "receipt.json"
+
+
+def test_plugins_cover_gpr_sonar_canopy_and_current_model() -> None:
+    qgis_forestry = (QGIS_PLUGIN / "forestry_algorithm.py").read_text(encoding="utf-8")
+    assert 'job_type="canopy"' in qgis_forestry
+    assert "TREE_CROWN" in qgis_forestry
+    qgis_extract = (QGIS_PLUGIN / "extract_algorithm.py").read_text(encoding="utf-8")
+    assert "prod-v6.2-multiclass" in qgis_extract
+    assert "v5-multiclass" not in qgis_extract
+
+    webodm_plugin = (WEBODM_PLUGIN / "plugin.py").read_text(encoding="utf-8")
+    webodm_runner = (WEBODM_PLUGIN / "runner.py").read_text(encoding="utf-8")
+    webodm_ui = (WEBODM_PLUGIN / "templates" / "app.html").read_text(encoding="utf-8")
+    for token in ("canopy", "gpr", "sonar"):
+        assert token in webodm_plugin
+        assert token in webodm_runner
+        assert token in webodm_ui
+    assert "prod-v6.2-multiclass" in webodm_ui
+
+    cc_plugin = (CC_PLUGIN / "plugin.py").read_text(encoding="utf-8")
+    cc_workflow = (CC_PLUGIN / "workflow.py").read_text(encoding="utf-8")
+    cc_init = (CC_PLUGIN / "__init__.py").read_text(encoding="utf-8")
+    assert '__version__ = "0.2.0"' in cc_init
+    for token in ("canopy", "gpr", "sonar"):
+        assert token in cc_plugin
+        assert token in cc_workflow
+
+
+def test_public_copy_avoids_banned_phrases_and_dashes() -> None:
+    public_files = [
+        REPO_ROOT / "README.md",
+        QGIS_ROOT / "README.md",
+        WEBODM_ROOT / "README.md",
+        CC_ROOT / "README.md",
+        QGIS_PLUGIN / "metadata.txt",
+        WEBODM_PLUGIN / "manifest.json",
+        WEBODM_PLUGIN / "templates" / "app.html",
+        CC_ROOT / "pyproject.toml",
+    ]
+    for path in public_files:
+        text = path.read_text(encoding="utf-8")
+        assert "Moscow, Idaho" not in text
+        assert "—" not in text
+        assert "–" not in text
+        lowered = text.lower()
+        assert "owns a scanner" not in lowered
+        assert "our scanner" not in lowered

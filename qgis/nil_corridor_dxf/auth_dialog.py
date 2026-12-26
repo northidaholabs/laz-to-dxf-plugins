@@ -26,7 +26,7 @@ class CorridorAuthDialog(QDialog):
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.setWindowTitle("North Idaho Labs — Corridor DXF Settings")
+        self.setWindowTitle("North Idaho Labs: Corridor DXF Settings")
         self.setMinimumWidth(460)
         self._cfg = load_settings()
 
@@ -175,7 +175,7 @@ class CorridorAuthDialog(QDialog):
                     self._status_lbl.setText(f"Connected to local container ({health.get('model') or 'default model'}).")
                 else:
                     self._status_lbl.setText(
-                        f"Connected as {me.get('email')} — {me.get('remaining_runs')} of {me.get('max_runs')} runs remaining."
+                        f"Connected as {me.get('email')}: {me.get('remaining_runs')} of {me.get('max_runs')} runs remaining."
                     )
             else:
                 self._status_lbl.setText("Server reachable (sign in or paste an API key to run hosted jobs).")

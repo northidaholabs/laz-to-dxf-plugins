@@ -1,6 +1,12 @@
-# QGIS Plugin — North Idaho Labs LAZ to 3D DXF Road Planimetrics
+# QGIS Plugin: North Idaho Labs Spatial AI to 3D DXF
 
-QGIS Processing plugin (`nil_corridor_dxf`) that turns a mobile LiDAR (≥ 80 ground pts/m²) or low-altitude UAV (15–80 pts/m²) `.las`/`.laz` point cloud into layered **3D road planimetric DXF** features (`PAVEMENT_EDGE`, `MARKING`, `POLE`, `SIGN`, `SIGN_POLE`, plus dashed `SUGGEST_*` gap-fill layers) and a clickable **QA Flags** GeoJSON layer, preserving exact input coordinates verbatim with **no SBET trajectory required**.
+QGIS Processing plugin (`nil_corridor_dxf` `v0.6.0`) with five 1-click tools under **Plugins → North Idaho Labs**:
+
+- **LAZ to 3D DXF Road Planimetrics:** mobile LiDAR (>= 80 ground pts/m2) or low-altitude UAV (15-80 pts/m2) `.las`/`.laz` to layered 3D road planimetric DXF (`PAVEMENT_EDGE`, `MARKING`, `POLE`, `SIGN`, `SIGN_POLE`, plus dashed `SUGGEST_*` gap-fill layers), optional ASPRS LAS 1.4 classified LAZ from `prod-v6.2-multiclass`, and clickable QA Flags. Exact input coordinates are preserved. No SBET trajectory required.
+- **Thermal PV Solar Inspection:** thermal GeoTIFF or radiometric image to DXF, GeoJSON, CSV, and QA HTML.
+- **GPR Subsurface Utility:** `.dzt`/`.dt1`/`.rd3`/B-scan to 3D profile DXF, schedule CSV, and QA HTML.
+- **Sonar and Bathymetry:** `.csv`/`.xyz`/`.tif`/`.laz` soundings to cleaned 3D contour DXF, XYZ, and QA HTML.
+- **Forestry and Canopy Tree Inventory:** forestry `.las`/`.laz` stand to 3D DXF (`TREE_CROWN`, `TREE_TRUNK`, `DEAD_SNAG`), GeoPackage, CSV, segmented LAS 1.4, and QA flags.
 
 ## Backends Supported
 
@@ -15,18 +21,18 @@ QGIS Processing plugin (`nil_corridor_dxf`) that turns a mobile LiDAR (≥ 80 gr
        -m corridor.server --host 0.0.0.0 --port 8787
      ```
 
-## Build & Install Locally
+## Build and Install Locally
 
 ```bash
-python3 corridor/plugins/qgis/package.py --out /tmp/nil_corridor_dxf.zip
+python3 qgis/package.py --out /tmp/nil_corridor_dxf.zip
 ```
 
 In QGIS: **Plugins → Manage and Install Plugins → Install from ZIP** → select `/tmp/nil_corridor_dxf.zip`.
 
 Then:
-1. Open **Plugins → North Idaho Labs Corridor DXF → Settings / Sign In...**
+1. Open **Plugins → North Idaho Labs → Settings / Sign In...**
 2. Choose **Hosted API** (click *Email 6-digit code* → *Verify*, or paste a `nilc_...` API key) or **Local Docker Container**.
-3. Open **Processing Toolbox → North Idaho Labs → Corridor LiDAR → LAZ to 3D DXF Road Planimetrics**.
+3. Open **Processing Toolbox → North Idaho Labs**, or use the Plugins menu actions for Corridor, Thermal PV, GPR, Sonar, and Forestry/Canopy.
 
 ## Publishing to `plugins.qgis.org`
 

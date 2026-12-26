@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nil-corridor-dxf-cloudcompare"
-version = "0.1.0"
-description = "CloudCompare-PythonRuntime plugin: LAS/LAZ road corridor point cloud to layered 3D DXF planimetrics and QA flags."
+version = "0.2.0"
+description = "CloudCompare-PythonRuntime plugin: LAS/LAZ road corridor and forestry canopy extraction, plus GPR and sonar to layered 3D DXF and QA flags."
 readme = "README.md"
 license = {text = "GPL-2.0-or-later"}
 authors = [{name = "North Idaho Labs LLC", email = "contact@northidaholabs.com"}]

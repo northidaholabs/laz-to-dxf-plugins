@@ -82,6 +82,67 @@ def write_qa_flags_csv(flags: list[QaFlag], out_csv: Path) -> Path:
     return out_csv
 
 
+ZIP_SUFFIX_BY_JOB = {
+    "corridor": "deliverable",
+    "canopy": "canopy-deliverable",
+    "gpr": "gpr-deliverable",
+    "sonar": "bathy-deliverable",
+}
+
+
+def extract_job(
+    input_path: Path,
+    out_dir: Path,
+    cfg: PluginConfig,
+    *,
+    job_type: str = "corridor",
+    options: dict[str, bool] | None = None,
+    poll_s: float = 5.0,
+    timeout_s: float = 3600.0,
+    on_stage: Callable[[str], None] | None = None,
+    on_upload_progress: Callable[[int, int], None] | None = None,
+    on_download_progress: Callable[[int, int], None] | None = None,
+    on_status: Callable[[dict[str, Any]], None] | None = None,
+    is_cancelled: Callable[[], bool] | None = None,
+) -> ExtractionOutcome:
+    """Run one hosted or local extraction job and collect QA flags."""
+    if not input_path.is_file():
+        raise FileNotFoundError(f"input file not found: {input_path}")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    suffix = ZIP_SUFFIX_BY_JOB.get(job_type, "deliverable")
+    out_zip = out_dir / f"{input_path.stem}-{suffix}.zip"
+    if options is not None:
+        opts = dict(options)
+    elif job_type == "corridor":
+        opts = {
+            "include_curb": cfg.include_curb,
+            "curb_pair": cfg.curb_pair,
+            "split_marking_color": cfg.split_marking_color,
+        }
+    else:
+        opts = {}
+    client = CorridorClient(base_url=cfg.active_url, token=cfg.active_token, user_agent="nil-corridor-cloudcompare/0.2")
+    run = client.run(
+        input_path,
+        out_zip,
+        extract_dir=out_dir,
+        options=opts,
+        job_type=None if job_type == "corridor" else job_type,
+        poll_s=poll_s,
+        timeout_s=timeout_s,
+        on_stage=on_stage,
+        on_upload_progress=on_upload_progress,
+        on_download_progress=on_download_progress,
+        on_status=on_status,
+        is_cancelled=is_cancelled,
+    )
+    flags = parse_qa_flags(run.qa_json_path)
+    qa_csv: Path | None = None
+    if flags:
+        qa_csv = write_qa_flags_csv(flags, out_dir / f"{input_path.stem}-qa-flags.csv")
+    return ExtractionOutcome(run=run, qa_flags=tuple(flags), qa_csv_path=qa_csv)
+
+
 def extract_corridor(
     laz_path: Path,
     out_dir: Path,
@@ -97,21 +158,12 @@ def extract_corridor(
     is_cancelled: Callable[[], bool] | None = None,
 ) -> ExtractionOutcome:
     """Run LAS/LAZ -> 3D DXF extraction against Hosted API or Local Docker container."""
-    if not laz_path.is_file():
-        raise FileNotFoundError(f"input point cloud not found: {laz_path}")
-    out_dir.mkdir(parents=True, exist_ok=True)
-    out_zip = out_dir / f"{laz_path.stem}-deliverable.zip"
-    opts = dict(options) if options is not None else {
-        "include_curb": cfg.include_curb,
-        "curb_pair": cfg.curb_pair,
-        "split_marking_color": cfg.split_marking_color,
-    }
-    client = CorridorClient(base_url=cfg.active_url, token=cfg.active_token)
-    run = client.run(
+    return extract_job(
         laz_path,
-        out_zip,
-        extract_dir=out_dir,
-        options=opts,
+        out_dir,
+        cfg,
+        job_type="corridor",
+        options=options,
         poll_s=poll_s,
         timeout_s=timeout_s,
         on_stage=on_stage,
@@ -120,8 +172,3 @@ def extract_corridor(
         on_status=on_status,
         is_cancelled=is_cancelled,
     )
-    flags = parse_qa_flags(run.qa_json_path)
-    qa_csv: Path | None = None
-    if flags:
-        qa_csv = write_qa_flags_csv(flags, out_dir / f"{laz_path.stem}-qa-flags.csv")
-    return ExtractionOutcome(run=run, qa_flags=tuple(flags), qa_csv_path=qa_csv)

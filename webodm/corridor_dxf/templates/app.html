@@ -1,16 +1,18 @@
 {% extends "app/logged_in_base.html" %}
 {% block content %}
 <div class="container" style="max-width:960px;padding:24px 16px;">
-  <h2>North Idaho Labs — LAZ 3D DXF &amp; Thermal PV Inspection</h2>
+  <h2>North Idaho Labs: LAZ 3D DXF, Thermal PV, GPR, Sonar and Forestry</h2>
   <p class="text-muted">
-    Run 1-click CAD &amp; GIS extraction on any completed WebODM task:
-    <code>georeferenced_model.laz</code> &rarr; layered 3D road planimetrics DXF + 3D QA viewer, or
-    <code>odm_orthophoto.tif</code> &rarr; solar PV panel OBB DXF, GeoJSON, CSV &amp; thermal QA viewer.
+    Run 1-click CAD and GIS extraction on any completed WebODM task:
+    <code>georeferenced_model.laz</code> to layered 3D road planimetrics DXF plus ASPRS LAS 1.4
+    (<code>prod-v6.2-multiclass</code>) or forestry canopy tree inventory, or
+    <code>odm_orthophoto.tif</code> to solar PV panel OBB DXF, GeoJSON, CSV and thermal QA viewer.
+    Upload a GPR radargram or sonar survey below when those files are not WebODM task assets.
   </p>
 
   <div class="panel panel-default" style="margin-top:18px;">
     <div class="panel-heading" style="display:flex;justify-content:space-between;align-items:center;">
-      <strong>1. Processing Backend <span id="conn-badge" class="label label-default" style="margin-left:8px;">Checking…</span></strong>
+      <strong>1. Processing Backend <span id="conn-badge" class="label label-default" style="margin-left:8px;">Checking...</span></strong>
       <button class="btn btn-xs btn-default" id="btn-toggle-settings" type="button">Show / Hide Settings</button>
     </div>
     <div class="panel-body" id="settings-body">
@@ -62,14 +64,36 @@
   </div>
 
   <div class="panel panel-default">
-    <div class="panel-heading"><strong>2. Completed Tasks (Point Clouds &amp; Thermal Orthos)</strong></div>
+    <div class="panel-heading"><strong>2. Completed Tasks (Point Clouds and Thermal Orthos)</strong></div>
     <div class="panel-body">
       <div class="checkbox" style="margin-top:0;">
         <label style="margin-right:16px;"><input type="checkbox" id="opt-curb-pair"> Paired curb breaklines (experimental)</label>
         <label style="margin-right:16px;"><input type="checkbox" id="opt-include-curb"> Raw CURB layer</label>
         <label><input type="checkbox" id="opt-marking-color"> Split yellow/white markings</label>
       </div>
-      <div id="tasks-wrap" style="margin-top:12px;">Loading tasks…</div>
+      <div id="tasks-wrap" style="margin-top:12px;">Loading tasks...</div>
+    </div>
+  </div>
+
+  <div class="panel panel-default">
+    <div class="panel-heading"><strong>3. GPR and Sonar Uploads</strong></div>
+    <div class="panel-body">
+      <p class="text-muted">WebODM tasks do not store GPR radargrams or sonar surveys. Upload a file here to run the same hosted or local engine used by the QGIS plugin.</p>
+      <div class="row">
+        <div class="col-sm-3">
+          <select class="form-control" id="upload-job-type">
+            <option value="gpr">GPR Subsurface Utility</option>
+            <option value="sonar">Sonar and Bathymetry</option>
+          </select>
+        </div>
+        <div class="col-sm-6">
+          <input class="form-control" id="upload-file" type="file">
+        </div>
+        <div class="col-sm-3">
+          <button class="btn btn-primary btn-block" id="btn-upload-extract" type="button">Extract Uploaded File</button>
+        </div>
+      </div>
+      <div id="upload-status" style="margin-top:12px;"></div>
     </div>
   </div>
 </div>
@@ -86,13 +110,13 @@
     var headers = Object.assign({ "Accept": "application/json" }, opts.headers || {});
     if (opts.method && opts.method !== "GET") {
       headers["X-CSRFToken"] = csrftoken();
-      headers["Content-Type"] = "application/json";
+      if (!opts.form) headers["Content-Type"] = "application/json";
     }
     return fetch(API + path, {
       method: opts.method || "GET",
       credentials: "same-origin",
       headers: headers,
-      body: opts.body ? JSON.stringify(opts.body) : undefined
+      body: opts.form ? opts.form : (opts.body ? JSON.stringify(opts.body) : undefined)
     }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); });
   }
   function setModeUi() {
@@ -154,6 +178,17 @@
       .replace(/'/g, "&#39;");
   }
 
+  function stateLabel(prefix, st) {
+    var text = prefix + ": " + (st.state === "running" ? ("Running (" + (st.stage || "working") + ")") : st.state);
+    if (st.state === "failed" && st.error) text += ": " + st.error;
+    return text;
+  }
+
+  function downloadBtn(safeId, artifact, jobType, label, cls) {
+    var q = jobType && jobType !== "corridor" ? ("?job_type=" + encodeURIComponent(jobType)) : "";
+    return "<a class='btn btn-xs " + cls + "' href='" + API + "/tasks/" + safeId + "/download/" + artifact + q + "'>" + label + "</a> ";
+  }
+
   function renderTasks(rows) {
     var wrap = document.getElementById("tasks-wrap");
     if (!rows.length) {
@@ -164,40 +199,45 @@
     rows.forEach(function (t) {
       var st = t.extraction || { state: "idle" };
       var tst = t.thermal_extraction || { state: "idle" };
+      var cst = t.canopy_extraction || { state: "idle" };
       var assets = [];
       if (t.has_laz) assets.push("LAZ " + (t.laz_bytes / (1024 * 1024)).toFixed(1) + " MiB");
       if (t.has_ortho) assets.push("Ortho " + (t.ortho_bytes / (1024 * 1024)).toFixed(1) + " MiB");
       var labels = [];
       if (t.has_laz) {
-        var l1 = "Corridor: " + (st.state === "running" ? ("Running (" + (st.stage || "working") + ")") : st.state);
-        if (st.state === "failed" && st.error) l1 += ": " + st.error;
-        labels.push(l1);
+        labels.push(stateLabel("Corridor", st));
+        labels.push(stateLabel("Forestry", cst));
       }
-      if (t.has_ortho) {
-        var l2 = "Thermal PV: " + (tst.state === "running" ? ("Running (" + (tst.stage || "working") + ")") : tst.state);
-        if (tst.state === "failed" && tst.error) l2 += ": " + tst.error;
-        labels.push(l2);
-      }
+      if (t.has_ortho) labels.push(stateLabel("Thermal PV", tst));
       var safeId = encodeURIComponent(String(t.task_id || ""));
       var actions = "";
       if (t.has_laz) {
         actions += "<button class='btn btn-xs btn-primary btn-extract' data-type='corridor' data-id='" + esc(t.task_id) + "'" + (st.state === "running" ? " disabled" : "") + ">Extract 3D DXF</button> ";
         if (st.state === "finished") {
-          actions += "<a class='btn btn-xs btn-success' href='" + API + "/tasks/" + safeId + "/download/dxf'>DXF</a> ";
-          actions += "<a class='btn btn-xs btn-default' href='" + API + "/tasks/" + safeId + "/download/zip'>ZIP</a> ";
-          actions += "<a class='btn btn-xs btn-info' target='_blank' rel='noopener' href='" + API + "/tasks/" + safeId + "/download/qa_html'>3D QA</a> ";
+          actions += downloadBtn(safeId, "dxf", "corridor", "DXF", "btn-success");
+          actions += downloadBtn(safeId, "classified_laz", "corridor", "LAS 1.4", "btn-default");
+          actions += downloadBtn(safeId, "zip", "corridor", "ZIP", "btn-default");
+          actions += downloadBtn(safeId, "qa_html", "corridor", "3D QA", "btn-info");
+        }
+        actions += "<button class='btn btn-xs btn-success btn-extract' data-type='canopy' data-id='" + esc(t.task_id) + "'" + (cst.state === "running" ? " disabled" : "") + ">Forestry Inventory</button> ";
+        if (cst.state === "finished") {
+          actions += downloadBtn(safeId, "dxf", "canopy", "Tree DXF", "btn-success");
+          actions += downloadBtn(safeId, "gpkg", "canopy", "GeoPackage", "btn-default");
+          actions += downloadBtn(safeId, "csv", "canopy", "CSV", "btn-default");
+          actions += downloadBtn(safeId, "classified_laz", "canopy", "Segmented LAS", "btn-default");
+          actions += downloadBtn(safeId, "zip", "canopy", "Canopy ZIP", "btn-default");
         }
       }
       if (t.has_ortho) {
         actions += "<button class='btn btn-xs btn-warning btn-extract' data-type='thermal_pv' data-id='" + esc(t.task_id) + "'" + (tst.state === "running" ? " disabled" : "") + ">Inspect Thermal PV</button> ";
         if (tst.state === "finished") {
-          actions += "<a class='btn btn-xs btn-success' href='" + API + "/tasks/" + safeId + "/download/dxf?job_type=thermal_pv'>PV DXF</a> ";
-          actions += "<a class='btn btn-xs btn-default' href='" + API + "/tasks/" + safeId + "/download/geojson?job_type=thermal_pv'>GeoJSON</a> ";
-          actions += "<a class='btn btn-xs btn-default' href='" + API + "/tasks/" + safeId + "/download/csv?job_type=thermal_pv'>CSV</a> ";
+          actions += downloadBtn(safeId, "dxf", "thermal_pv", "PV DXF", "btn-success");
+          actions += downloadBtn(safeId, "geojson", "thermal_pv", "GeoJSON", "btn-default");
+          actions += downloadBtn(safeId, "csv", "thermal_pv", "CSV", "btn-default");
           actions += "<a class='btn btn-xs btn-info' target='_blank' rel='noopener' href='" + API + "/tasks/" + safeId + "/download/qa_html?job_type=thermal_pv'>PV QA</a>";
         }
       }
-      html += "<tr><td><strong>" + esc(t.project_name) + "</strong> / " + esc(t.task_name) + "</td><td>" + esc(assets.join(" · ")) + "</td><td>" + esc(labels.join(" | ")) + "</td><td>" + actions + "</td></tr>";
+      html += "<tr><td><strong>" + esc(t.project_name) + "</strong> / " + esc(t.task_name) + "</td><td>" + esc(assets.join(" | ")) + "</td><td>" + esc(labels.join(" | ")) + "</td><td>" + actions + "</td></tr>";
     });
     html += "</tbody></table>";
     wrap.innerHTML = html;
@@ -224,6 +264,52 @@
     req("/tasks").then(function (r) { if (r.ok) renderTasks(r.data.tasks || []); });
   }
 
+  var uploadPoll = null;
+  function renderUploadStatus(jobId, st) {
+    var wrap = document.getElementById("upload-status");
+    var html = "<p>Upload job " + esc(jobId) + ": " + esc(st.state || "idle");
+    if (st.stage) html += " (" + esc(st.stage) + ")";
+    if (st.error) html += ": " + esc(st.error);
+    html += "</p>";
+    if (st.state === "finished") {
+      html += "<a class='btn btn-xs btn-success' href='" + API + "/uploads/" + encodeURIComponent(jobId) + "/download/dxf'>DXF</a> ";
+      html += "<a class='btn btn-xs btn-default' href='" + API + "/uploads/" + encodeURIComponent(jobId) + "/download/csv'>CSV</a> ";
+      html += "<a class='btn btn-xs btn-default' href='" + API + "/uploads/" + encodeURIComponent(jobId) + "/download/zip'>ZIP</a> ";
+      html += "<a class='btn btn-xs btn-info' target='_blank' rel='noopener' href='" + API + "/uploads/" + encodeURIComponent(jobId) + "/download/qa_html'>QA</a>";
+    }
+    wrap.innerHTML = html;
+  }
+
+  document.getElementById("btn-upload-extract").addEventListener("click", function () {
+    var fileInput = document.getElementById("upload-file");
+    if (!fileInput.files || !fileInput.files[0]) {
+      alert("Choose a GPR or sonar file first.");
+      return;
+    }
+    var form = new FormData();
+    form.append("job_type", document.getElementById("upload-job-type").value);
+    form.append("file", fileInput.files[0]);
+    req("/uploads", { method: "POST", form: form }).then(function (r) {
+      if (!r.ok) {
+        alert(r.data.error || "Could not start upload extraction");
+        return;
+      }
+      var jobId = r.data.job_id;
+      if (uploadPoll) window.clearInterval(uploadPoll);
+      function poll() {
+        req("/uploads/" + jobId + "/status").then(function (s) {
+          if (s.ok) renderUploadStatus(jobId, s.data);
+          if (s.ok && (s.data.state === "finished" || s.data.state === "failed") && uploadPoll) {
+            window.clearInterval(uploadPoll);
+            uploadPoll = null;
+          }
+        });
+      }
+      poll();
+      uploadPoll = window.setInterval(poll, 4000);
+    });
+  });
+
   var settingsBody = document.getElementById("settings-body");
   var connBadge = document.getElementById("conn-badge");
   document.getElementById("btn-toggle-settings").addEventListener("click", function () {
@@ -239,7 +325,7 @@
     var ready = r.data.mode === "local" || Boolean(r.data.has_token);
     if (ready) {
       connBadge.className = "label label-success";
-      connBadge.textContent = r.data.mode === "local" ? "Ready · Local Container" : "Signed In · Hosted API";
+      connBadge.textContent = r.data.mode === "local" ? "Ready | Local Container" : "Signed In | Hosted API";
       settingsBody.style.display = "none";
     } else {
       connBadge.className = "label label-warning";
