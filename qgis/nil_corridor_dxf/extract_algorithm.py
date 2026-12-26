@@ -81,9 +81,10 @@ class ExtractRoadPlanimetricsAlgorithm(QgsProcessingAlgorithm):
             "Extracts layered 3D road planimetrics (PAVEMENT_EDGE, MARKING, POLE, SIGN, "
             "SIGN_POLE, plus separate dashed SUGGEST_* gap-fill layers) and clickable low-confidence "
             "QA flags from a mobile (>=80 pts/m2) or low-altitude UAV (15-80 pts/m2) LAS/LAZ point cloud. "
+            "Live runs use the prod-v6.2-multiclass checkpoint and can also export an ASPRS LAS 1.4 classified cloud. "
             "No SBET trajectory required; input coordinates are preserved verbatim.\n\n"
             "Configure Hosted API (3 free runs per verified email or partner API key) or an offline "
-            "local Docker container under Plugins -> North Idaho Labs Corridor DXF -> Settings."
+            "local Docker container under Plugins -> North Idaho Labs -> Settings / Sign In."
         )
 
     def createInstance(self) -> ExtractRoadPlanimetricsAlgorithm:
@@ -128,7 +129,7 @@ class ExtractRoadPlanimetricsAlgorithm(QgsProcessingAlgorithm):
         self.addParameter(
             QgsProcessingParameterBoolean(
                 self.CLASSIFY_LAS,
-                "Export ASPRS LAS 1.4 classified point cloud (v5-multiclass)",
+                "Export ASPRS LAS 1.4 classified point cloud (prod-v6.2-multiclass)",
                 defaultValue=True,
             )
         )

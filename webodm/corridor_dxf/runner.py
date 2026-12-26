@@ -19,7 +19,14 @@ from .corridor_client import CorridorClient, CorridorError
 HOSTED_URL = "https://northidaholabs.com/api/corridor"
 LOCAL_URL = "http://127.0.0.1:8787/api/corridor"
 STATUS_FILE = "corridor-dxf-status.json"
-ALLOWED_ARTIFACTS = ("zip", "dxf", "geojson", "csv", "qa_html", "qa_json", "summary")
+ALLOWED_ARTIFACTS = ("zip", "dxf", "geojson", "csv", "qa_html", "qa_json", "summary", "classified_laz", "gpkg", "receipt")
+ZIP_SUFFIX_BY_JOB = {
+    "corridor": "road-planimetrics",
+    "thermal_pv": "thermal-pv",
+    "gpr": "gpr",
+    "sonar": "bathy",
+    "canopy": "canopy",
+}
 
 
 def _iso_now() -> str:
@@ -111,8 +118,8 @@ def run_task_extraction(
         },
     )
 
-    client = CorridorClient(cfg.active_url, token=cfg.active_token, user_agent="nil-corridor-webodm/0.2")
-    zip_suffix = "thermal-pv" if job_type == "thermal_pv" else "road-planimetrics"
+    client = CorridorClient(cfg.active_url, token=cfg.active_token, user_agent="nil-corridor-webodm/0.3")
+    zip_suffix = ZIP_SUFFIX_BY_JOB.get(job_type, "deliverable")
     out_zip = out_dir / f"{laz_path.stem}-{zip_suffix}.zip"
 
     def on_stage(stage: str) -> None:
@@ -135,7 +142,7 @@ def run_task_extraction(
             out_zip,
             extract_dir=out_dir,
             options=options or {},
-            job_type=job_type if job_type != "corridor" else None,
+            job_type=None if job_type == "corridor" else job_type,
             poll_s=poll_s,
             on_stage=on_stage,
         )
@@ -177,6 +184,9 @@ def run_task_extraction(
             "qa_html": _rel(res.qa_html_path),
             "qa_json": _rel(res.qa_json_path),
             "summary": _rel(res.summary_path),
+            "classified_laz": _rel(res.classified_laz_path),
+            "gpkg": _rel(res.gpkg_path),
+            "receipt": _rel(res.receipt_path),
         },
     }
     write_status(out_dir, done_doc)

@@ -244,14 +244,14 @@ class ExtractThermalPvAlgorithm(QgsProcessingAlgorithm):
 
         if load_in_qgis:
             if res.geojson_path is not None and res.geojson_path.is_file():
-                gj_layer = QgsVectorLayer(str(res.geojson_path), f"{input_path.stem} — Thermal PV Anomalies", "ogr")
+                gj_layer = QgsVectorLayer(str(res.geojson_path), f"{input_path.stem} Thermal PV Anomalies", "ogr")
                 if gj_layer.isValid():
                     context.temporaryLayerStore().addMapLayer(gj_layer)
                     details = QgsProcessingContext.LayerDetails(gj_layer.name(), QgsProject.instance(), self.OUTPUT_GEOJSON)
                     details.setPostProcessor(_StyleThermalGeoJson())
                     context.addLayerToLoadOnCompletion(gj_layer.id(), details)
             if res.dxf_path is not None and res.dxf_path.is_file():
-                dxf_layer = QgsVectorLayer(str(res.dxf_path), f"{input_path.stem} — Thermal PV DXF", "ogr")
+                dxf_layer = QgsVectorLayer(str(res.dxf_path), f"{input_path.stem} Thermal PV DXF", "ogr")
                 if dxf_layer.isValid():
                     context.temporaryLayerStore().addMapLayer(dxf_layer)
                     details = QgsProcessingContext.LayerDetails(dxf_layer.name(), QgsProject.instance(), self.OUTPUT_DXF)

@@ -1,9 +1,9 @@
 {
   "webodmMinVersion": "2.0.0",
-  "name": "North Idaho Labs — LAZ 3D DXF & Thermal PV Inspection",
-  "version": "0.2.1",
-  "description": "Extract layered 3D road planimetric DXF features from georeferenced_model.laz and solar PV thermal anomalies (OBB DXF, GeoJSON, CSV, QA viewer) from odm_orthophoto.tif via North Idaho Labs hosted API (3 free runs / API key) or a local Docker sidecar container.",
+  "name": "North Idaho Labs: LAZ 3D DXF, Thermal PV, GPR, Sonar and Forestry",
+  "version": "0.3.0",
+  "description": "Extract layered 3D road planimetric DXF and ASPRS LAS 1.4 classified LAZ (prod-v6.2-multiclass) from georeferenced_model.laz, forestry canopy tree inventory from the same point cloud, solar PV thermal anomalies from odm_orthophoto.tif, plus GPR radargram and sonar survey uploads, via North Idaho Labs hosted API (3 free runs / API key) or a local Docker sidecar container.",
   "author": "North Idaho Labs LLC <contact@northidaholabs.com>",
-  "homepage": "https://northidaholabs.com/laz-to-dxf.html",
+  "homepage": "https://northidaholabs.com/tools.html",
   "license": "AGPL-3.0-or-later"
 }

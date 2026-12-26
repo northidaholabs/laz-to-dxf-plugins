@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import tempfile
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +25,13 @@ from .runner import (
     start_task_extraction_async,
 )
 
+TASK_JOB_TYPES = ("corridor", "thermal_pv", "canopy")
+UPLOAD_JOB_TYPES = ("gpr", "sonar")
+UPLOAD_EXTS = {
+    "gpr": (".dzt", ".dt1", ".rd3", ".npy", ".npz", ".csv", ".png", ".jpg", ".jpeg", ".tif", ".tiff"),
+    "sonar": (".csv", ".xyz", ".txt", ".tsv", ".tif", ".tiff", ".las", ".laz"),
+}
+
 MIME_BY_ARTIFACT = {
     "zip": "application/zip",
     "dxf": "application/dxf",
@@ -31,6 +40,9 @@ MIME_BY_ARTIFACT = {
     "qa_html": "text/html; charset=utf-8",
     "qa_json": "application/json",
     "summary": "text/plain; charset=utf-8",
+    "classified_laz": "application/octet-stream",
+    "gpkg": "application/geopackage+sqlite3",
+    "receipt": "application/json",
 }
 
 
@@ -83,8 +95,15 @@ class Plugin(PluginBase):
         return task
 
     def _task_asset_and_out_dir(self, task: Task, job_type: str = "corridor") -> tuple[Path | None, Path | None]:
-        asset_name = "odm_orthophoto.tif" if job_type == "thermal_pv" else "georeferenced_model.laz"
-        subdir = "thermal_pv_dxf" if job_type == "thermal_pv" else "corridor_dxf"
+        if job_type == "thermal_pv":
+            asset_name = "odm_orthophoto.tif"
+            subdir = "thermal_pv_dxf"
+        elif job_type == "canopy":
+            asset_name = "georeferenced_model.laz"
+            subdir = "canopy_dxf"
+        else:
+            asset_name = "georeferenced_model.laz"
+            subdir = "corridor_dxf"
         try:
             asset_str = task.get_asset_download_path(asset_name)
         except Exception:  # noqa: BLE001
@@ -99,6 +118,23 @@ class Plugin(PluginBase):
     def _task_laz_and_out_dir(self, task: Task) -> tuple[Path | None, Path | None]:
         return self._task_asset_and_out_dir(task, "corridor")
 
+    def _upload_root(self, user: Any) -> Path:
+        try:
+            from django.conf import settings
+
+            media_root = Path(getattr(settings, "MEDIA_ROOT", "") or tempfile.gettempdir())
+        except Exception:  # noqa: BLE001
+            media_root = Path(tempfile.gettempdir())
+        root = media_root / "nilabs_corridor_dxf" / f"user_{getattr(user, 'id', 'anon')}"
+        root.mkdir(parents=True, exist_ok=True)
+        return root
+
+    def _upload_job_dir(self, user: Any, job_id: str) -> Path:
+        cleaned = "".join(ch for ch in job_id if ch.isalnum() or ch in "-_")
+        if not cleaned or cleaned != job_id:
+            raise Http404("upload job not found")
+        return self._upload_root(user) / cleaned
+
     def app_mount_points(self) -> list[MountPoint]:
         @login_required
         def home_view(request: HttpRequest) -> HttpResponse:
@@ -106,7 +142,7 @@ class Plugin(PluginBase):
                 request,
                 self.template_path("app.html"),
                 {
-                    "title": "North Idaho Labs — LAZ 3D DXF & Thermal PV Inspection",
+                    "title": "North Idaho Labs: LAZ 3D DXF, Thermal PV, GPR, Sonar and Forestry",
                     "api_base": f"/api/plugins/{self.get_name()}",
                 },
             )
@@ -156,7 +192,7 @@ class Plugin(PluginBase):
                 return JsonResponse({"error": "invalid JSON"}, status=400)
             email = str(payload.get("email") or "").strip()
             cfg = plugin._load_cfg(request.user)
-            client = CorridorClient(cfg.hosted_url, user_agent="nil-corridor-webodm/0.1")
+            client = CorridorClient(cfg.hosted_url, user_agent="nil-corridor-webodm/0.3")
             try:
                 return JsonResponse(client.request_code(email))
             except CorridorError as exc:
@@ -172,7 +208,7 @@ class Plugin(PluginBase):
             email = str(payload.get("email") or "").strip()
             code = str(payload.get("code") or "").strip()
             cfg = plugin._load_cfg(request.user)
-            client = CorridorClient(cfg.hosted_url, user_agent="nil-corridor-webodm/0.1")
+            client = CorridorClient(cfg.hosted_url, user_agent="nil-corridor-webodm/0.3")
             try:
                 resp = client.verify_code(email, code)
             except CorridorError as exc:
@@ -191,7 +227,7 @@ class Plugin(PluginBase):
         @require_GET
         def status_check_view(request: HttpRequest) -> JsonResponse:
             cfg = plugin._load_cfg(request.user)
-            client = CorridorClient(cfg.active_url, token=cfg.active_token, user_agent="nil-corridor-webodm/0.1")
+            client = CorridorClient(cfg.active_url, token=cfg.active_token, user_agent="nil-corridor-webodm/0.3")
             try:
                 health = client.health()
                 me = client.me() if (cfg.active_token or cfg.mode == "local") else None
@@ -209,6 +245,7 @@ class Plugin(PluginBase):
                     continue
                 laz_path, laz_out = plugin._task_asset_and_out_dir(task, "corridor")
                 ortho_path, ortho_out = plugin._task_asset_and_out_dir(task, "thermal_pv")
+                _, canopy_out = plugin._task_asset_and_out_dir(task, "canopy")
                 if laz_path is None and ortho_path is None:
                     continue
                 rows.append(
@@ -222,6 +259,7 @@ class Plugin(PluginBase):
                         "ortho_bytes": ortho_path.stat().st_size if ortho_path is not None else 0,
                         "extraction": read_status(laz_out) if laz_out is not None else {"state": "unavailable"},
                         "thermal_extraction": read_status(ortho_out) if ortho_out is not None else {"state": "unavailable"},
+                        "canopy_extraction": read_status(canopy_out) if canopy_out is not None else {"state": "unavailable"},
                     }
                 )
             return JsonResponse({"tasks": rows})
@@ -235,15 +273,15 @@ class Plugin(PluginBase):
             except (ValueError, UnicodeDecodeError):
                 return JsonResponse({"error": "invalid JSON"}, status=400)
             job_type = str(payload.get("job_type") or "corridor").strip()
-            if job_type not in ("corridor", "thermal_pv"):
-                return JsonResponse({"error": "job_type must be 'corridor' or 'thermal_pv'"}, status=400)
+            if job_type not in TASK_JOB_TYPES:
+                return JsonResponse({"error": "job_type must be 'corridor', 'thermal_pv', or 'canopy'"}, status=400)
             asset_path, out_dir = plugin._task_asset_and_out_dir(task, job_type)
             if asset_path is None or out_dir is None:
                 missing = "odm_orthophoto.tif" if job_type == "thermal_pv" else "georeferenced_model.laz"
                 return JsonResponse({"error": f"Task has no {missing} asset yet"}, status=400)
             options = (
                 {}
-                if job_type == "thermal_pv"
+                if job_type != "corridor"
                 else {
                     "include_curb": bool(payload.get("include_curb", False)),
                     "curb_pair": bool(payload.get("curb_pair", False)),
@@ -264,7 +302,7 @@ class Plugin(PluginBase):
         def task_status_view(request: HttpRequest, task_id: str) -> JsonResponse:
             task = plugin._authorized_task(request, task_id)
             job_type = str(request.GET.get("job_type") or "corridor").strip()
-            if job_type not in ("corridor", "thermal_pv"):
+            if job_type not in TASK_JOB_TYPES:
                 return JsonResponse({"error": "invalid job_type"}, status=400)
             _, out_dir = plugin._task_asset_and_out_dir(task, job_type)
             if out_dir is None:
@@ -276,12 +314,64 @@ class Plugin(PluginBase):
         def download_view(request: HttpRequest, task_id: str, artifact: str) -> HttpResponse:
             task = plugin._authorized_task(request, task_id)
             job_type = str(request.GET.get("job_type") or "corridor").strip()
-            if job_type not in ("corridor", "thermal_pv"):
+            if job_type not in TASK_JOB_TYPES:
                 raise Http404("invalid job_type")
             _, out_dir = plugin._task_asset_and_out_dir(task, job_type)
             if out_dir is None:
                 raise Http404("deliverable not found")
             target = resolve_artifact_path(out_dir, artifact)
+            if target is None:
+                raise Http404("artifact not found")
+            inline = artifact == "qa_html"
+            return FileResponse(
+                target.open("rb"),
+                as_attachment=not inline,
+                filename=target.name,
+                content_type=MIME_BY_ARTIFACT.get(artifact, "application/octet-stream"),
+            )
+
+        @login_required
+        @require_POST
+        def upload_extract_view(request: HttpRequest) -> JsonResponse:
+            job_type = str(request.POST.get("job_type") or "").strip()
+            if job_type not in UPLOAD_JOB_TYPES:
+                return JsonResponse({"error": "job_type must be 'gpr' or 'sonar'"}, status=400)
+            uploaded = request.FILES.get("file")
+            if uploaded is None:
+                return JsonResponse({"error": "file is required"}, status=400)
+            filename = Path(str(uploaded.name or "")).name
+            allowed = UPLOAD_EXTS[job_type]
+            if not filename.lower().endswith(allowed):
+                return JsonResponse({"error": f"unsupported {job_type} file type"}, status=400)
+            cfg = plugin._load_cfg(request.user)
+            if cfg.mode == "hosted" and not cfg.active_token:
+                return JsonResponse({"error": "Sign in or save an API key first, or switch to Local Container mode."}, status=401)
+            job_id = uuid.uuid4().hex
+            job_dir = plugin._upload_job_dir(request.user, job_id)
+            job_dir.mkdir(parents=True, exist_ok=True)
+            input_path = job_dir / filename
+            with input_path.open("wb") as fh:
+                for chunk in uploaded.chunks():
+                    fh.write(chunk)
+            try:
+                start_task_extraction_async(input_path, job_dir, cfg, options={}, job_type=job_type)
+            except RuntimeError as exc:
+                return JsonResponse({"error": str(exc)}, status=409)
+            return JsonResponse({"ok": True, "job_id": job_id, "job_type": job_type, "state": "running"})
+
+        @login_required
+        @require_GET
+        def upload_status_view(request: HttpRequest, job_id: str) -> JsonResponse:
+            job_dir = plugin._upload_job_dir(request.user, job_id)
+            if not job_dir.is_dir():
+                return JsonResponse({"state": "unavailable"})
+            return JsonResponse(read_status(job_dir))
+
+        @login_required
+        @require_GET
+        def upload_download_view(request: HttpRequest, job_id: str, artifact: str) -> HttpResponse:
+            job_dir = plugin._upload_job_dir(request.user, job_id)
+            target = resolve_artifact_path(job_dir, artifact)
             if target is None:
                 raise Http404("artifact not found")
             inline = artifact == "qa_html"
@@ -301,4 +391,7 @@ class Plugin(PluginBase):
             MountPoint(r"tasks/(?P<task_id>[0-9a-fA-F-]+)/extract$", extract_view),
             MountPoint(r"tasks/(?P<task_id>[0-9a-fA-F-]+)/status$", task_status_view),
             MountPoint(r"tasks/(?P<task_id>[0-9a-fA-F-]+)/download/(?P<artifact>[a-z_]+)$", download_view),
+            MountPoint(r"uploads$", upload_extract_view),
+            MountPoint(r"uploads/(?P<job_id>[0-9a-fA-F-]+)/status$", upload_status_view),
+            MountPoint(r"uploads/(?P<job_id>[0-9a-fA-F-]+)/download/(?P<artifact>[a-z_]+)$", upload_download_view),
         ]

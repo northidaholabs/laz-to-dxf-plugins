@@ -44,10 +44,15 @@ class NilCorridorDxfPlugin:
         sonar_action = QAction(icon, "Sonar & Bathymetry to 3D DXF...", parent)
         sonar_action.triggered.connect(lambda: self._run_algorithm("northidaholabs_corridor:extract_sonar_bathy_dxf"))
 
+        forestry_action = QAction(icon, "Forestry and Canopy Tree Inventory...", parent)
+        forestry_action.triggered.connect(
+            lambda: self._run_algorithm("northidaholabs_corridor:extract_forestry_canopy_inventory")
+        )
+
         settings_action = QAction(icon, "Settings / Sign In...", parent)
         settings_action.triggered.connect(self._open_settings)
 
-        for act in (laz_action, thermal_action, gpr_action, sonar_action, settings_action):
+        for act in (laz_action, thermal_action, gpr_action, sonar_action, forestry_action, settings_action):
             self.iface.addPluginToMenu(self.MENU_NAME, act)
             self.actions.append(act)
 

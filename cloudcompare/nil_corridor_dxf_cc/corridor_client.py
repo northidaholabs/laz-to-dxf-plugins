@@ -65,6 +65,7 @@ class RunResult:
     csv_path: Path | None = None
     receipt_path: Path | None = None
     classified_laz_path: Path | None = None
+    gpkg_path: Path | None = None
     remaining_runs: int | None = None
 
 
@@ -115,6 +116,7 @@ def extract_deliverable(zip_path: Path, dest_dir: Path) -> dict[str, Path | None
     csv_path: Path | None = None
     receipt_path: Path | None = None
     classified_laz_path: Path | None = None
+    gpkg_path: Path | None = None
 
     with zipfile.ZipFile(zip_path, "r") as zf:
         for info in zf.infolist():
@@ -136,7 +138,7 @@ def extract_deliverable(zip_path: Path, dest_dir: Path) -> dict[str, Path | None
             low = target.name.lower()
             if low.endswith(".dxf") and dxf_path is None:
                 dxf_path = target
-            elif low.endswith("-qa.json") and qa_json_path is None:
+            elif (low.endswith("-qa.json") or low == "qa_flags.json") and qa_json_path is None:
                 qa_json_path = target
             elif (low.endswith("-qa.html") or low == "qa.html") and qa_html_path is None:
                 qa_html_path = target
@@ -148,8 +150,13 @@ def extract_deliverable(zip_path: Path, dest_dir: Path) -> dict[str, Path | None
                 csv_path = target
             elif (low == "receipt.json" or low.endswith("-receipt.json")) and receipt_path is None:
                 receipt_path = target
-            elif low.endswith(("-classified.laz", "-classified.las")) and classified_laz_path is None:
+            elif (
+                low.endswith(("-classified.laz", "-classified.las", "canopy_segmented.laz", "canopy_segmented.las"))
+                and classified_laz_path is None
+            ):
                 classified_laz_path = target
+            elif low.endswith(".gpkg") and gpkg_path is None:
+                gpkg_path = target
 
     return {
         "dxf_path": dxf_path,
@@ -160,6 +167,7 @@ def extract_deliverable(zip_path: Path, dest_dir: Path) -> dict[str, Path | None
         "csv_path": csv_path,
         "receipt_path": receipt_path,
         "classified_laz_path": classified_laz_path,
+        "gpkg_path": gpkg_path,
     }
 
 
@@ -520,6 +528,7 @@ class CorridorClient:
             csv_path=extracted.get("csv_path"),
             receipt_path=extracted.get("receipt_path"),
             classified_laz_path=extracted.get("classified_laz_path"),
+            gpkg_path=extracted.get("gpkg_path"),
             remaining_runs=remaining,
         )
 
