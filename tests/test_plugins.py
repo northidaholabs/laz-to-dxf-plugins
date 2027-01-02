@@ -258,6 +258,7 @@ def test_qgis_plugin_is_qt6_compatible(monkeypatch: pytest.MonkeyPatch) -> None:
         "QDialogButtonBox.Ok",
         "QDialogButtonBox.Cancel",
         "QgsProcessingParameterFile.File",
+        "QgsProcessingParameterDefinition.FlagAdvanced",
         "QgsProcessingParameterString.FlagAdvanced",
         "url_param.FlagAdvanced",
         "auth_param.FlagAdvanced",

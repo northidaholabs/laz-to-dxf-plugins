@@ -59,4 +59,4 @@ def processing_flag_advanced() -> Any:
     flag_enum = getattr(QgsProcessingParameterDefinition, "Flag", None)
     if flag_enum is not None:
         return flag_enum.FlagAdvanced
-    return QgsProcessingParameterDefinition.FlagAdvanced
+    return getattr(QgsProcessingParameterDefinition, "FlagAdvanced")  # noqa: B009
