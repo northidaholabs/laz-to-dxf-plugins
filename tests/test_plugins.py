@@ -297,3 +297,13 @@ def test_qgis_plugin_is_qt6_compatible(monkeypatch: pytest.MonkeyPatch) -> None:
     qgis_core.QgsProcessingParameterDefinition = _Qt5Def
     settings_qt5 = _load_module("qgis_settings_qt5_test", QGIS_PLUGIN / "settings.py")
     assert settings_qt5.processing_flag_advanced() == "qt5_flag_advanced"
+
+
+def test_local_ci_check_script_exists_and_is_executable() -> None:
+    import subprocess
+
+    check_sh = REPO_ROOT / "ci" / "check.sh"
+    assert check_sh.is_file()
+    assert os.access(check_sh, os.X_OK)
+    res = subprocess.run(["bash", "-n", str(check_sh)], capture_output=True, text=True, check=False)
+    assert res.returncode == 0, res.stderr
