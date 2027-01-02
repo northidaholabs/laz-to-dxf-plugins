@@ -1,9 +1,9 @@
 name: CI
 
+# Manual-only per Jim's 1-man-shop local-first CI policy (jim-answer-2027-01-02-local-first-ci-policy).
+# Local PR gate: bash ci/check.sh (and .git/hooks/pre-push). Tag release gate: Release Plugins workflow.
 on:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_dispatch:
 
 jobs:
   verify:
