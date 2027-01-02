@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
-from qgis.core import QgsSettings
+from qgis.core import QgsProcessingParameterDefinition, QgsSettings
 
 SETTINGS_PREFIX = "northidaholabs/corridor_dxf"
 HOSTED_URL = "https://northidaholabs.com/api/corridor"
@@ -51,3 +52,11 @@ def save_settings(cfg: CorridorSettings) -> None:
     qs.setValue(f"{SETTINGS_PREFIX}/token", cfg.token.strip())
     qs.setValue(f"{SETTINGS_PREFIX}/local_token", cfg.local_token.strip())
     qs.setValue(f"{SETTINGS_PREFIX}/email", cfg.email.strip())
+
+
+def processing_flag_advanced() -> Any:
+    """Return FlagAdvanced across both QGIS 3.28 (Qt5) and QGIS 4 (Qt6)."""
+    flag_enum = getattr(QgsProcessingParameterDefinition, "Flag", None)
+    if flag_enum is not None:
+        return flag_enum.FlagAdvanced
+    return QgsProcessingParameterDefinition.FlagAdvanced

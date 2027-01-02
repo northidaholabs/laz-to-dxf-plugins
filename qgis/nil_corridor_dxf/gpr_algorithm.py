@@ -22,7 +22,7 @@ from qgis.core import (
 )
 
 from .corridor_client import CorridorCancelledError, CorridorClient, CorridorError
-from .settings import load_settings
+from .settings import load_settings, processing_flag_advanced
 
 
 class ExtractGprDxfAlgorithm(QgsProcessingAlgorithm):
@@ -70,7 +70,7 @@ class ExtractGprDxfAlgorithm(QgsProcessingAlgorithm):
             QgsProcessingParameterFile(
                 self.INPUT_FILE,
                 "Input GPR Radargram or B-scan Image",
-                behavior=QgsProcessingParameterFile.File,
+                behavior=QgsProcessingParameterFile.Behavior.File,
                 fileFilter="GPR Radargrams (*.dzt *.dt1 *.rd3 *.npy *.npz *.csv *.png *.jpg *.jpeg *.tif *.tiff)",
             )
         )
@@ -100,7 +100,7 @@ class ExtractGprDxfAlgorithm(QgsProcessingAlgorithm):
             defaultValue="",
             optional=True,
         )
-        url_param.setFlags(url_param.flags() | url_param.FlagAdvanced)
+        url_param.setFlags(url_param.flags() | processing_flag_advanced())
         self.addParameter(url_param)
 
         auth_param = QgsProcessingParameterString(
@@ -109,7 +109,7 @@ class ExtractGprDxfAlgorithm(QgsProcessingAlgorithm):
             defaultValue="",
             optional=True,
         )
-        auth_param.setFlags(auth_param.flags() | auth_param.FlagAdvanced)
+        auth_param.setFlags(auth_param.flags() | processing_flag_advanced())
         self.addParameter(auth_param)
 
         self.addOutput(QgsProcessingOutputFile(self.OUTPUT_DXF, "GPR Profile DXF"))

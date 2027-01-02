@@ -22,7 +22,7 @@ from qgis.core import (
 )
 
 from .corridor_client import CorridorCancelledError, CorridorClient, CorridorError
-from .settings import load_settings
+from .settings import load_settings, processing_flag_advanced
 
 
 class ExtractSonarDxfAlgorithm(QgsProcessingAlgorithm):
@@ -69,7 +69,7 @@ class ExtractSonarDxfAlgorithm(QgsProcessingAlgorithm):
             QgsProcessingParameterFile(
                 self.INPUT_FILE,
                 "Input Sonar / Bathymetry Survey",
-                behavior=QgsProcessingParameterFile.File,
+                behavior=QgsProcessingParameterFile.Behavior.File,
                 fileFilter="Bathymetry Surveys (*.csv *.xyz *.txt *.tsv *.tif *.tiff *.las *.laz)",
             )
         )
@@ -99,7 +99,7 @@ class ExtractSonarDxfAlgorithm(QgsProcessingAlgorithm):
             defaultValue="",
             optional=True,
         )
-        url_param.setFlags(url_param.flags() | url_param.FlagAdvanced)
+        url_param.setFlags(url_param.flags() | processing_flag_advanced())
         self.addParameter(url_param)
 
         auth_param = QgsProcessingParameterString(
@@ -108,7 +108,7 @@ class ExtractSonarDxfAlgorithm(QgsProcessingAlgorithm):
             defaultValue="",
             optional=True,
         )
-        auth_param.setFlags(auth_param.flags() | auth_param.FlagAdvanced)
+        auth_param.setFlags(auth_param.flags() | processing_flag_advanced())
         self.addParameter(auth_param)
 
         self.addOutput(QgsProcessingOutputFile(self.OUTPUT_DXF, "3D Bathymetry Contour DXF"))

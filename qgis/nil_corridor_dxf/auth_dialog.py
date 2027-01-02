@@ -59,7 +59,7 @@ class CorridorAuthDialog(QDialog):
         otp_row.addWidget(self._btn_verify)
 
         self._hosted_token = QLineEdit(self._cfg.token)
-        self._hosted_token.setEchoMode(QLineEdit.Password)
+        self._hosted_token.setEchoMode(QLineEdit.EchoMode.Password)
         self._hosted_token.setPlaceholderText("Auto-filled on Verify, or paste nilc_... partner API key")
 
         h_form.addRow("API URL:", self._hosted_url)
@@ -73,7 +73,7 @@ class CorridorAuthDialog(QDialog):
         l_form = QFormLayout(self._local_box)
         self._local_url = QLineEdit(self._cfg.local_url)
         self._local_token = QLineEdit(self._cfg.local_token)
-        self._local_token.setEchoMode(QLineEdit.Password)
+        self._local_token.setEchoMode(QLineEdit.EchoMode.Password)
         self._local_token.setPlaceholderText("Optional (CORRIDOR_SERVER_TOKEN)")
         l_form.addRow("Container URL:", self._local_url)
         l_form.addRow("Bearer token:", self._local_token)
@@ -100,7 +100,7 @@ class CorridorAuthDialog(QDialog):
         test_row.addWidget(self._status_lbl, 1)
         root.addLayout(test_row)
 
-        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         root.addWidget(buttons)
 
         # Wire signals

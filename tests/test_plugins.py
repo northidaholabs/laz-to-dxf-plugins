@@ -58,7 +58,7 @@ def test_qgis_metadata_packaging_and_qa_flags(tmp_path: Path) -> None:
     assert general.get("hasProcessingProvider") == "yes"
     assert general.get("version") == "0.6.0"
     assert general.get("experimental") == "False"
-    assert "prod-v6.2-multiclass" in general["about"]
+    assert "prod-v6.3-multiclass" in general["about"]
     assert "forestry" in general["tags"]
     assert "northidaholabs/laz-to-dxf-plugins" in general["repository"]
     assert "northidaholabs.com/api/corridor" in general["about"]
@@ -95,7 +95,7 @@ def test_webodm_manifest_packaging_and_runner_guards(tmp_path: Path) -> None:
     manifest = json.loads((WEBODM_PLUGIN / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["license"] == "AGPL-3.0-or-later"
     assert manifest["version"] == "0.3.0"
-    assert "prod-v6.2-multiclass" in manifest["description"]
+    assert "prod-v6.3-multiclass" in manifest["description"]
     assert "Forestry" in manifest["name"]
 
     pkg = _load_module("webodm_package", WEBODM_ROOT / "package.py")
@@ -206,7 +206,8 @@ def test_plugins_cover_gpr_sonar_canopy_and_current_model() -> None:
     assert 'job_type="canopy"' in qgis_forestry
     assert "TREE_CROWN" in qgis_forestry
     qgis_extract = (QGIS_PLUGIN / "extract_algorithm.py").read_text(encoding="utf-8")
-    assert "prod-v6.2-multiclass" in qgis_extract
+    assert "prod-v6.3-multiclass" in qgis_extract
+    assert "prod-v6.2-multiclass" not in qgis_extract
     assert "v5-multiclass" not in qgis_extract
 
     webodm_plugin = (WEBODM_PLUGIN / "plugin.py").read_text(encoding="utf-8")
@@ -216,7 +217,7 @@ def test_plugins_cover_gpr_sonar_canopy_and_current_model() -> None:
         assert token in webodm_plugin
         assert token in webodm_runner
         assert token in webodm_ui
-    assert "prod-v6.2-multiclass" in webodm_ui
+    assert "prod-v6.3-multiclass" in webodm_ui
 
     cc_plugin = (CC_PLUGIN / "plugin.py").read_text(encoding="utf-8")
     cc_workflow = (CC_PLUGIN / "workflow.py").read_text(encoding="utf-8")
@@ -246,3 +247,53 @@ def test_public_copy_avoids_banned_phrases_and_dashes() -> None:
         lowered = text.lower()
         assert "owns a scanner" not in lowered
         assert "our scanner" not in lowered
+
+
+def test_qgis_plugin_is_qt6_compatible(monkeypatch: pytest.MonkeyPatch) -> None:
+    import types
+
+    forbidden_snippets = (
+        ".exec_(",
+        "QLineEdit.Password",
+        "QDialogButtonBox.Ok",
+        "QDialogButtonBox.Cancel",
+        "QgsProcessingParameterFile.File",
+        "QgsProcessingParameterString.FlagAdvanced",
+        "url_param.FlagAdvanced",
+        "auth_param.FlagAdvanced",
+        "p_url.FlagAdvanced",
+        "p_tok.FlagAdvanced",
+    )
+    hits: list[str] = []
+    for path in sorted(QGIS_PLUGIN.glob("*.py")):
+        text = path.read_text(encoding="utf-8")
+        for snippet in forbidden_snippets:
+            if snippet in text:
+                hits.append(f"{path.name}: contains {snippet}")
+    assert not hits, "Qt6 compatibility issues found:\n" + "\n".join(hits)
+
+    plugin_text = (QGIS_PLUGIN / "plugin.py").read_text(encoding="utf-8")
+    assert "from qgis.PyQt.QtGui import QAction, QIcon" in plugin_text
+    assert "from qgis.PyQt.QtWidgets import QAction" in plugin_text
+
+    # Verify processing_flag_advanced() works on both Qt6 nested Flag and QGIS 3.28 flat FlagAdvanced.
+    qgis_mod = types.ModuleType("qgis")
+    qgis_core = types.ModuleType("qgis.core")
+
+    class _Qt6Def:
+        class Flag:
+            FlagAdvanced = "qt6_flag_advanced"
+
+    class _Qt5Def:
+        FlagAdvanced = "qt5_flag_advanced"
+
+    qgis_core.QgsSettings = object
+    qgis_core.QgsProcessingParameterDefinition = _Qt6Def
+    monkeypatch.setitem(sys.modules, "qgis", qgis_mod)
+    monkeypatch.setitem(sys.modules, "qgis.core", qgis_core)
+    settings_mod = _load_module("qgis_settings_qt6_test", QGIS_PLUGIN / "settings.py")
+    assert settings_mod.processing_flag_advanced() == "qt6_flag_advanced"
+
+    qgis_core.QgsProcessingParameterDefinition = _Qt5Def
+    settings_qt5 = _load_module("qgis_settings_qt5_test", QGIS_PLUGIN / "settings.py")
+    assert settings_qt5.processing_flag_advanced() == "qt5_flag_advanced"

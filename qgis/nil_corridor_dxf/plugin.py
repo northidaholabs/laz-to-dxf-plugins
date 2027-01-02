@@ -6,8 +6,12 @@ from pathlib import Path
 from typing import Any
 
 from qgis.core import QgsApplication
-from qgis.PyQt.QtGui import QIcon
-from qgis.PyQt.QtWidgets import QAction
+
+try:
+    from qgis.PyQt.QtGui import QAction, QIcon
+except ImportError:
+    from qgis.PyQt.QtGui import QIcon
+    from qgis.PyQt.QtWidgets import QAction
 
 from .auth_dialog import CorridorAuthDialog
 from .provider import CorridorProcessingProvider
@@ -75,7 +79,7 @@ class NilCorridorDxfPlugin:
         cfg = load_settings()
         if cfg.mode == "hosted" and not cfg.active_token:
             dlg = CorridorAuthDialog(self.iface.mainWindow())
-            if not dlg.exec_():
+            if not dlg.exec():
                 return False
         return True
 
@@ -88,4 +92,4 @@ class NilCorridorDxfPlugin:
 
     def _open_settings(self) -> None:
         dlg = CorridorAuthDialog(self.iface.mainWindow())
-        dlg.exec_()
+        dlg.exec()
