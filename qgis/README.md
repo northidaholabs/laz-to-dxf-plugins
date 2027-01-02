@@ -1,6 +1,6 @@
 # QGIS Plugin: North Idaho Labs Spatial AI to 3D DXF
 
-QGIS Processing plugin (`nil_corridor_dxf` `v0.6.0`) with five 1-click tools under **Plugins → North Idaho Labs**:
+QGIS Processing plugin (`nil_corridor_dxf` `v0.6.1`) with five 1-click tools under **Plugins → North Idaho Labs**:
 
 - **LAZ to 3D DXF Road Planimetrics:** mobile LiDAR (>= 80 ground pts/m2) or low-altitude UAV (15-80 pts/m2) `.las`/`.laz` to layered 3D road planimetric DXF (`PAVEMENT_EDGE`, `MARKING`, `POLE`, `SIGN`, `SIGN_POLE`, plus dashed `SUGGEST_*` gap-fill layers), optional ASPRS LAS 1.4 classified LAZ from `prod-v6.3-multiclass`, and clickable QA Flags. Exact input coordinates are preserved. No SBET trajectory required.
 - **Thermal PV Solar Inspection:** thermal GeoTIFF or radiometric image to DXF, GeoJSON, CSV, and QA HTML.
