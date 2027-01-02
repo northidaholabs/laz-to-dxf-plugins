@@ -3,8 +3,9 @@ name=North Idaho Labs: LAZ, Thermal PV, GPR, Sonar and Forestry to DXF
 qgisMinimumVersion=3.28
 qgisMaximumVersion=4.99
 description=Point cloud linework extraction (breaklines, edge of pavement, curb extraction, road planimetrics) from LAS/LAZ to 3D DXF, solar panel inspection and hotspot detection (DXF + GeoJSON) from thermal imagery/orthophotos, buried utility hyperbolas from GPR radargrams, cleaned 3D bathymetry contours from raw sonar surveys, and individual tree inventory from forestry LAS/LAZ stands.
-version=0.6.0
-changelog=0.6.0: Graduate the plugin out of experimental status, switch corridor classification copy to prod-v6.2-multiclass, and add Forestry and Canopy Tree Inventory (LAS/LAZ to DXF, GeoPackage, CSV, segmented LAS 1.4, and QA flags).
+version=0.6.1
+changelog=0.6.1: Fix Qt6 and QGIS 4 enum and exec() compatibility while keeping QGIS 3.28 support, and sync corridor classification copy to prod-v6.3-multiclass.
+    0.6.0: Graduate the plugin out of experimental status, switch corridor classification copy to prod-v6.2-multiclass, and add Forestry and Canopy Tree Inventory (LAS/LAZ to DXF, GeoPackage, CSV, segmented LAS 1.4, and QA flags).
     0.5.0: Add v5-multiclass ASPRS LAS 1.4 classified LAZ export and auto-load, nilabs-receipt/v1 artifact handling, and direct Buy Credits / Local Workstation License links in Settings.
     0.4.0: Add Sonar and Bathymetry to 3D DXF algorithm (.csv/.xyz/.tif/.laz to cleaned 3D contour DXF, clean XYZ, and QA HTML) right inside Plugins -> North Idaho Labs.
     0.3.0: Add GPR Subsurface Utility to DXF algorithm (.dzt/.dt1/.rd3/B-scan to 3D profile DXF, schedule CSV, and QA HTML) right inside Plugins -> North Idaho Labs.

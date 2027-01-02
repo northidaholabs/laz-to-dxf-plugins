@@ -56,7 +56,7 @@ def test_qgis_metadata_packaging_and_qa_flags(tmp_path: Path) -> None:
     for key in ("name", "qgisMinimumVersion", "description", "version", "author", "email", "about", "tracker", "repository", "homepage"):
         assert general.get(key, "").strip(), f"missing metadata.txt key: {key}"
     assert general.get("hasProcessingProvider") == "yes"
-    assert general.get("version") == "0.6.0"
+    assert general.get("version") == "0.6.1"
     assert general.get("experimental") == "False"
     assert "prod-v6.3-multiclass" in general["about"]
     assert "forestry" in general["tags"]
@@ -94,7 +94,7 @@ def test_qgis_metadata_packaging_and_qa_flags(tmp_path: Path) -> None:
 def test_webodm_manifest_packaging_and_runner_guards(tmp_path: Path) -> None:
     manifest = json.loads((WEBODM_PLUGIN / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["license"] == "AGPL-3.0-or-later"
-    assert manifest["version"] == "0.3.0"
+    assert manifest["version"] == "0.3.1"
     assert "prod-v6.3-multiclass" in manifest["description"]
     assert "Forestry" in manifest["name"]
 
@@ -129,7 +129,7 @@ def test_webodm_manifest_packaging_and_runner_guards(tmp_path: Path) -> None:
 def test_cloudcompare_packaging_config_and_qa_csv(tmp_path: Path) -> None:
     pyproject_text = (CC_ROOT / "pyproject.toml").read_text(encoding="utf-8")
     assert '[project.entry-points."cloudcompare.plugins"]' in pyproject_text
-    assert 'version = "0.2.0"' in pyproject_text
+    assert 'version = "0.2.1"' in pyproject_text
     assert "forestry canopy" in pyproject_text
     assert "northidaholabs/laz-to-dxf-plugins" in pyproject_text
 
@@ -222,7 +222,7 @@ def test_plugins_cover_gpr_sonar_canopy_and_current_model() -> None:
     cc_plugin = (CC_PLUGIN / "plugin.py").read_text(encoding="utf-8")
     cc_workflow = (CC_PLUGIN / "workflow.py").read_text(encoding="utf-8")
     cc_init = (CC_PLUGIN / "__init__.py").read_text(encoding="utf-8")
-    assert '__version__ = "0.2.0"' in cc_init
+    assert '__version__ = "0.2.1"' in cc_init
     for token in ("canopy", "gpr", "sonar"):
         assert token in cc_plugin
         assert token in cc_workflow

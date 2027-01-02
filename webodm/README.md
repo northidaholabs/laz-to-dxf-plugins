@@ -1,6 +1,6 @@
 # WebODM Plugin: Corridor 3D DXF, Thermal PV, Forestry, GPR, and Sonar
 
-WebODM plugin (`corridor_dxf` `v0.3.0`) that runs North Idaho Labs extraction on completed WebODM tasks and uploaded surveys:
+WebODM plugin (`corridor_dxf` `v0.3.1`) that runs North Idaho Labs extraction on completed WebODM tasks and uploaded surveys:
 
 - `georeferenced_model.laz` to layered **3D road planimetric DXF** (`PAVEMENT_EDGE`, `MARKING`, `POLE`, `SIGN`, `SIGN_POLE` + dashed `SUGGEST_*` gap-fill layers), ASPRS LAS 1.4 classified LAZ from `prod-v6.3-multiclass`, and a standalone **3D WebGL QA Viewer**.
 - The same LAZ to **Forestry and Canopy Tree Inventory** (DXF, GeoPackage, CSV, segmented LAS 1.4).
