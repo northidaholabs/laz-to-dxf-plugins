@@ -27,7 +27,7 @@ from qgis.core import (
 )
 
 from .corridor_client import CorridorCancelledError, CorridorClient, CorridorError
-from .settings import load_settings
+from .settings import load_settings, processing_flag_advanced
 
 _THERMAL_LAYER_STYLES = (
     ("PV_HOTSPOT_HIGH", "Hotspot High", "rgba(239,68,68,0.45)", "#dc2626", "0.8"),
@@ -112,7 +112,7 @@ class ExtractThermalPvAlgorithm(QgsProcessingAlgorithm):
             QgsProcessingParameterFile(
                 self.INPUT_FILE,
                 "Or Input Thermal Image / GeoTIFF / ZIP File (optional)",
-                behavior=QgsProcessingParameterFile.File,
+                behavior=QgsProcessingParameterFile.Behavior.File,
                 fileFilter="Thermal Imagery (*.tif *.tiff *.jpg *.jpeg *.png *.zip)",
                 optional=True,
             )
@@ -143,7 +143,7 @@ class ExtractThermalPvAlgorithm(QgsProcessingAlgorithm):
             defaultValue="",
             optional=True,
         )
-        url_param.setFlags(url_param.flags() | url_param.FlagAdvanced)
+        url_param.setFlags(url_param.flags() | processing_flag_advanced())
         self.addParameter(url_param)
 
         auth_param = QgsProcessingParameterString(
@@ -152,7 +152,7 @@ class ExtractThermalPvAlgorithm(QgsProcessingAlgorithm):
             defaultValue="",
             optional=True,
         )
-        auth_param.setFlags(auth_param.flags() | auth_param.FlagAdvanced)
+        auth_param.setFlags(auth_param.flags() | processing_flag_advanced())
         self.addParameter(auth_param)
 
         self.addOutput(QgsProcessingOutputFile(self.OUTPUT_DXF, "Thermal PV OBB DXF"))

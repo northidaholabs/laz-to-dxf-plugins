@@ -30,7 +30,7 @@ except ImportError:  # QGIS builds without PDAL point-cloud provider
 
 from .corridor_client import CorridorCancelledError, CorridorClient, CorridorError
 from .qa_flags import write_qa_flags_geojson
-from .settings import load_settings
+from .settings import load_settings, processing_flag_advanced
 
 
 class _PostLoadDeliverables(QgsProcessingLayerPostProcessorInterface):
@@ -81,7 +81,7 @@ class ExtractRoadPlanimetricsAlgorithm(QgsProcessingAlgorithm):
             "Extracts layered 3D road planimetrics (PAVEMENT_EDGE, MARKING, POLE, SIGN, "
             "SIGN_POLE, plus separate dashed SUGGEST_* gap-fill layers) and clickable low-confidence "
             "QA flags from a mobile (>=80 pts/m2) or low-altitude UAV (15-80 pts/m2) LAS/LAZ point cloud. "
-            "Live runs use the prod-v6.2-multiclass checkpoint and can also export an ASPRS LAS 1.4 classified cloud. "
+            "Live runs use the prod-v6.3-multiclass checkpoint and can also export an ASPRS LAS 1.4 classified cloud. "
             "No SBET trajectory required; input coordinates are preserved verbatim.\n\n"
             "Configure Hosted API (3 free runs per verified email or partner API key) or an offline "
             "local Docker container under Plugins -> North Idaho Labs -> Settings / Sign In."
@@ -95,7 +95,7 @@ class ExtractRoadPlanimetricsAlgorithm(QgsProcessingAlgorithm):
             QgsProcessingParameterFile(
                 self.INPUT_CLOUD,
                 "Input LAS/LAZ Point Cloud",
-                behavior=QgsProcessingParameterFile.File,
+                behavior=QgsProcessingParameterFile.Behavior.File,
                 fileFilter="LiDAR Point Clouds (*.laz *.las *.LAZ *.LAS)",
             )
         )
@@ -129,7 +129,7 @@ class ExtractRoadPlanimetricsAlgorithm(QgsProcessingAlgorithm):
         self.addParameter(
             QgsProcessingParameterBoolean(
                 self.CLASSIFY_LAS,
-                "Export ASPRS LAS 1.4 classified point cloud (prod-v6.2-multiclass)",
+                "Export ASPRS LAS 1.4 classified point cloud (prod-v6.3-multiclass)",
                 defaultValue=True,
             )
         )
@@ -154,7 +154,7 @@ class ExtractRoadPlanimetricsAlgorithm(QgsProcessingAlgorithm):
             defaultValue="",
             optional=True,
         )
-        p_url.setFlags(p_url.flags() | QgsProcessingParameterString.FlagAdvanced)
+        p_url.setFlags(p_url.flags() | processing_flag_advanced())
         self.addParameter(p_url)
 
         p_tok = QgsProcessingParameterString(
@@ -163,7 +163,7 @@ class ExtractRoadPlanimetricsAlgorithm(QgsProcessingAlgorithm):
             defaultValue="",
             optional=True,
         )
-        p_tok.setFlags(p_tok.flags() | QgsProcessingParameterString.FlagAdvanced)
+        p_tok.setFlags(p_tok.flags() | processing_flag_advanced())
         self.addParameter(p_tok)
 
         self.addOutput(QgsProcessingOutputFile(self.OUTPUT_DXF, "Extracted 3D DXF"))

@@ -2,7 +2,7 @@
 
 QGIS Processing plugin (`nil_corridor_dxf` `v0.6.0`) with five 1-click tools under **Plugins → North Idaho Labs**:
 
-- **LAZ to 3D DXF Road Planimetrics:** mobile LiDAR (>= 80 ground pts/m2) or low-altitude UAV (15-80 pts/m2) `.las`/`.laz` to layered 3D road planimetric DXF (`PAVEMENT_EDGE`, `MARKING`, `POLE`, `SIGN`, `SIGN_POLE`, plus dashed `SUGGEST_*` gap-fill layers), optional ASPRS LAS 1.4 classified LAZ from `prod-v6.2-multiclass`, and clickable QA Flags. Exact input coordinates are preserved. No SBET trajectory required.
+- **LAZ to 3D DXF Road Planimetrics:** mobile LiDAR (>= 80 ground pts/m2) or low-altitude UAV (15-80 pts/m2) `.las`/`.laz` to layered 3D road planimetric DXF (`PAVEMENT_EDGE`, `MARKING`, `POLE`, `SIGN`, `SIGN_POLE`, plus dashed `SUGGEST_*` gap-fill layers), optional ASPRS LAS 1.4 classified LAZ from `prod-v6.3-multiclass`, and clickable QA Flags. Exact input coordinates are preserved. No SBET trajectory required.
 - **Thermal PV Solar Inspection:** thermal GeoTIFF or radiometric image to DXF, GeoJSON, CSV, and QA HTML.
 - **GPR Subsurface Utility:** `.dzt`/`.dt1`/`.rd3`/B-scan to 3D profile DXF, schedule CSV, and QA HTML.
 - **Sonar and Bathymetry:** `.csv`/`.xyz`/`.tif`/`.laz` soundings to cleaned 3D contour DXF, XYZ, and QA HTML.

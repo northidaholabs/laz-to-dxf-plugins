@@ -27,7 +27,7 @@ except ImportError:  # QGIS builds without PDAL point-cloud provider
 
 from .corridor_client import CorridorCancelledError, CorridorClient, CorridorError
 from .qa_flags import write_qa_flags_geojson
-from .settings import load_settings
+from .settings import load_settings, processing_flag_advanced
 
 
 class ExtractForestryCanopyAlgorithm(QgsProcessingAlgorithm):
@@ -75,7 +75,7 @@ class ExtractForestryCanopyAlgorithm(QgsProcessingAlgorithm):
             QgsProcessingParameterFile(
                 self.INPUT_CLOUD,
                 "Input Forestry LAS/LAZ Point Cloud",
-                behavior=QgsProcessingParameterFile.File,
+                behavior=QgsProcessingParameterFile.Behavior.File,
                 fileFilter="LiDAR Point Clouds (*.laz *.las *.LAZ *.LAS)",
             )
         )
@@ -98,7 +98,7 @@ class ExtractForestryCanopyAlgorithm(QgsProcessingAlgorithm):
             defaultValue="",
             optional=True,
         )
-        url_param.setFlags(url_param.flags() | url_param.FlagAdvanced)
+        url_param.setFlags(url_param.flags() | processing_flag_advanced())
         self.addParameter(url_param)
 
         auth_param = QgsProcessingParameterString(
@@ -107,7 +107,7 @@ class ExtractForestryCanopyAlgorithm(QgsProcessingAlgorithm):
             defaultValue="",
             optional=True,
         )
-        auth_param.setFlags(auth_param.flags() | auth_param.FlagAdvanced)
+        auth_param.setFlags(auth_param.flags() | processing_flag_advanced())
         self.addParameter(auth_param)
 
         self.addOutput(QgsProcessingOutputFile(self.OUTPUT_DXF, "Canopy Tree DXF"))

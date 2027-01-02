@@ -2,7 +2,7 @@
 
 CloudCompare-PythonRuntime plugin (`nil_corridor_dxf_cc` `v0.2.0`) with four extraction actions:
 
-- **Extract 3D Road Planimetrics:** selected cloud or `.las`/`.laz` file to layered 3D DXF (`PAVEMENT_EDGE`, `MARKING`, `POLE`, `SIGN`, `SIGN_POLE`, plus dashed `SUGGEST_*` gap-fill layers), ASPRS LAS 1.4 classified cloud from `prod-v6.2-multiclass`, and QA flags loaded back into the DB Tree.
+- **Extract 3D Road Planimetrics:** selected cloud or `.las`/`.laz` file to layered 3D DXF (`PAVEMENT_EDGE`, `MARKING`, `POLE`, `SIGN`, `SIGN_POLE`, plus dashed `SUGGEST_*` gap-fill layers), ASPRS LAS 1.4 classified cloud from `prod-v6.3-multiclass`, and QA flags loaded back into the DB Tree.
 - **Forestry and Canopy Tree Inventory:** forestry LAS/LAZ stand to DXF (`TREE_CROWN`, `TREE_TRUNK`, `DEAD_SNAG`), segmented LAS 1.4, GeoPackage/CSV on disk, and QA flags.
 - **GPR Subsurface Utility:** radargram or B-scan file to 3D profile DXF and QA HTML.
 - **Sonar and Bathymetry:** survey file to cleaned 3D contour DXF and QA HTML.
